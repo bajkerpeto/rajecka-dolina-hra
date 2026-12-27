@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="sk"><head><meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Rajecká dolina: jazda</title>
+<meta name="claude:search" content="3D hra v prehliadači, v ktorej sa jazdí autom po skutočných cestách z Rajca cez Zbyňov, Rajecké Teplice a Lietavskú Lúčku až do Žiliny. Hráč si vyberie auto, farbu, miesto štartu a dennú dobu, predbieha premávku, trúbi, bliká a tankuje na troch pumpách. Pohľad spoza auta alebo z miesta vodiča. Jazdný simulátor, open world, autíčka, driving game, map of Žilina region.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--b:#0b4a9b;--d:#0a2342;--y:#ffd200;--w:#fff}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#071a33;color:#fff;font:600 16px/1.4 Overpass,"Segoe UI",Arial,sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;border-radius:8px;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+#load{position:fixed;inset:0;background:#071a33;z-index:9;overflow:hidden;transition:opacity .7s,visibility .7s}
+#load figure{position:absolute;inset:0;margin:0;opacity:0;animation:zaber var(--celk) linear infinite;animation-delay:var(--od)}
+#load figure img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--px,50%) 60%;animation:priblizenie var(--celk) linear infinite;animation-delay:var(--od);will-change:transform}
+#load figure:nth-child(even) img{animation-direction:normal;transform-origin:80% 60%}#load figure:nth-child(odd) img{transform-origin:20% 60%}
+#load figcaption{position:absolute;left:clamp(20px,4.5vw,72px);right:20px;bottom:clamp(104px,15vh,150px);text-shadow:0 2px 18px #000a}
+#load figcaption b{display:block;font-size:clamp(34px,6.4vw,92px);line-height:1;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
+#load figcaption span{display:block;margin-top:.4em;font-size:clamp(16px,1.7vw,25px);font-weight:700;color:var(--y)}
+#load::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#04101fe6 0,#04101f80 26%,#04101f00 55%),linear-gradient(180deg,#04101f99,#04101f00 22%);pointer-events:none}
+#load h1,#stav{position:absolute;z-index:2;left:clamp(20px,4.5vw,72px)}
+#load figcaption{z-index:2}
+#load h1{top:clamp(18px,4vh,44px);margin:0;font-size:clamp(18px,1.7vw,26px);line-height:1.1;font-weight:800;text-shadow:0 1px 10px #0009}
+#stav{right:clamp(20px,4.5vw,72px);bottom:max(26px,env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr auto;gap:4px 24px;font-size:15px}
+#tip{color:#dbe6f5}#ltxt{text-align:right}#stav i{grid-column:1/-1;height:6px;margin-top:8px;background:#ffffff33;border-radius:3px;overflow:hidden}#lbar{display:block;height:100%;width:0;background:var(--y);border-radius:3px;transition:width .35s}
+@keyframes zaber{0%{opacity:0}2.5%{opacity:1}12.5%{opacity:1}15%{opacity:0}100%{opacity:0}}
+@keyframes priblizenie{0%{transform:scale(1.02)}15%{transform:scale(1.13)}100%{transform:scale(1.13)}}
+body.menu #load,body.drive #load{opacity:0;visibility:hidden}body.menu #load *,body.drive #load *{animation-play-state:paused}
+#menu{position:fixed;inset:0;display:none;pointer-events:none;--m:clamp(18px,2.4vw,40px)}
+body.menu #menu{display:block}#menu>*{pointer-events:auto}
+#menu::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#05152ad9 0,#05152a8c 24%,#05152a00 46%),linear-gradient(0deg,#05152af2 0,#05152ac7 190px,#05152a00 360px);pointer-events:none}
+#menu h1{font-size:18px;line-height:1.1;margin:0 0 clamp(14px,3vh,34px);font-weight:800;color:#dbe6f5}
+#auto{position:absolute;left:var(--m);top:clamp(18px,3.4vh,38px);width:min(400px,31vw)}
+#cname{display:block;font-size:clamp(30px,3.3vw,54px);line-height:1.02;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
+#cinfo{margin:10px 0 0;font-size:15px;line-height:1.4;max-width:38ch;min-height:2.8em;color:#e6eefa}
+#cisla{display:flex;flex-wrap:wrap;gap:6px 26px;margin:16px 0 14px}#cisla div{font-size:13px;color:#c9d7ea}#cisla b{display:block;font-size:26px;line-height:1.1;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}#cisla small{font-size:14px;font-weight:700}
+dl{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;margin:0 0 18px;align-items:center;font-size:14px;max-width:330px}dd{margin:0;height:6px;background:#ffffff30;border-radius:3px;overflow:hidden}dd i{display:block;height:100%;background:var(--y);border-radius:3px;transition:width .4s}
+fieldset{border:0;margin:0;padding:0}legend{padding:0;margin-bottom:7px;font-size:14px;color:#c9d7ea}legend b{color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:6px}.row button{background:#ffffff1c;padding:0 14px;font-size:15px;transition:background .15s}.row button:hover{background:#ffffff36}.row button[aria-pressed=true]{background:#fff;color:#0a2342;font-weight:700}
+.row .sw{width:40px;min-height:40px;padding:0;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff59;transition:transform .15s}.row .sw:hover{transform:scale(1.08)}.row .sw[aria-pressed=true]{box-shadow:0 0 0 3px #0a2342,0 0 0 6px #fff}
+#cols{gap:12px;padding:6px}
+#jazda{position:absolute;right:var(--m);top:clamp(18px,3.4vh,38px);width:min(310px,27vw);max-height:calc(100% - 262px);overflow-y:auto;display:grid;gap:16px;background:#08203fd9;border-radius:14px;padding:18px;scrollbar-width:thin}
+#places{display:grid;grid-template-columns:1fr 1fr;gap:7px}#places button{position:relative;min-height:64px;padding:0 10px 6px;text-align:left;display:flex;align-items:flex-end;font-size:14px;line-height:1.15;font-weight:700;color:#fff;overflow:hidden;background:#123a6b center/cover;text-shadow:0 1px 5px #000}
+#places button::before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#04101fd9,#04101f26 75%)}#places span{position:relative}#places button:hover::before{opacity:.7}#places button[aria-pressed=true]{color:#fff;box-shadow:inset 0 0 0 3px var(--y)}#places button:first-child:nth-last-child(odd){grid-column:1/-1}
+details{font-size:14px}summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:700;font-size:15px;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"";margin-left:auto;width:8px;height:8px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg);transition:transform .2s}details[open]>summary::after{transform:rotate(225deg)}summary:focus-visible{outline:3px solid var(--y);border-radius:6px}
+details>div{display:grid;gap:14px;padding-top:6px}#menu small{font-size:12.5px;line-height:1.45;font-weight:600;color:#c9d7ea}#menu a{color:#fff}
+#keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13.5px;margin:0}#keys b{font-weight:800}
+#garaz{position:absolute;left:var(--m);right:var(--m);bottom:max(20px,env(safe-area-inset-bottom));display:grid;grid-template-columns:44px 1fr 44px minmax(170px,240px);gap:10px;align-items:center}
+#znacky{grid-column:1/-1;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#znacky button{flex:none;min-height:36px;padding:0 12px;font-size:14px}
+#karty{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:3px;scroll-behavior:smooth}#karty::-webkit-scrollbar,#znacky::-webkit-scrollbar{display:none}
+#karty button{flex:none;width:158px;height:112px;padding:0 8px 8px;background:#ffffff17;border-radius:12px;font-size:13px;line-height:1.15;font-weight:700;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;transition:background .15s}
+#karty img{width:142px;height:71px;object-fit:contain;transition:transform .25s;pointer-events:none}#karty button:hover{background:#ffffff2e}#karty button:hover img{transform:scale(1.06)}#karty button[aria-pressed=true]{background:#fff;color:#0a2342}#karty span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sip{height:112px;padding:0;background:#ffffff17;display:grid;place-items:center}.sip:hover{background:#ffffff2e}
+#go{background:var(--y);color:#0a2342;font-size:26px;font-weight:800;height:112px;border-radius:12px;transition:background .15s}#go:hover{background:#ffe04d}
+#hud{display:none}body.drive #hud{display:block}#hud>*{position:fixed}
+#top{left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);width:min(560px,46vw);text-align:center;pointer-events:none}
+#place{display:inline-block;background:#fff;color:#111;border:3px solid #111;border-radius:8px;padding:3px 18px 0;font-size:22px;font-weight:700}
+#line{position:relative;height:4px;background:#fff;border-radius:2px;margin:12px 14px 0;box-shadow:0 1px 4px #0008}#line i{position:absolute;top:-4px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#fff;border:3px solid var(--b)}#dot{position:absolute;top:-7px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:#ff5a36;border:3px solid #fff}
+#map{left:16px;bottom:max(16px,env(safe-area-inset-bottom));width:190px;height:190px;border-radius:14px;border:2px solid #ffffffd9;cursor:pointer;background:#123a6b}
+#dial{right:16px;bottom:max(16px,env(safe-area-inset-bottom));width:200px;height:200px;pointer-events:none}
+#msg{left:50%;top:22%;transform:translate(-50%,-8px);background:#08203fe6;border-left:4px solid var(--y);border-radius:8px;padding:11px 20px 8px;font-weight:700;opacity:0;transition:.25s;pointer-events:none;text-align:center;max-width:80vw}#msg.on{opacity:1;transform:translate(-50%,0)}
+#pump{left:50%;bottom:28px;transform:translateX(-50%);background:#17803d;border:2px solid #fff;border-radius:10px;padding:10px 20px 7px;text-align:center;font-weight:700}#pump b{display:block;font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+#btns{right:16px;top:max(12px,env(safe-area-inset-top));display:flex;gap:6px}#btns button{background:#08203fd9;padding:0 14px;font-size:15px}#btns button:hover{background:#123a6b}
+#score{left:16px;top:max(12px,env(safe-area-inset-top));background:#08203fd9;border-radius:8px;padding:8px 14px 5px;font-size:15px;pointer-events:none}#score b{font-size:20px;font-weight:800}
+#touch{inset:0;pointer-events:none;display:none}#touch button{position:absolute;pointer-events:auto;background:#0b4a9bb8;border:2px solid #ffffffb0;width:66px;height:66px;padding:0;border-radius:50%;font-size:14px;line-height:1.1;touch-action:none}
+#touch svg,.sip svg{width:28px;height:28px;fill:currentColor;display:block;margin:auto;pointer-events:none}
+#tgears{display:none}body[data-prevod=m] #tgears{position:absolute;left:176px;right:176px;bottom:max(20px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;justify-content:center;gap:5px}#touch #tgears button{position:static;width:48px;height:48px;border-radius:10px;font-size:22px;font-weight:800}#touch #tgears button[aria-pressed=true]{background:var(--y);color:#0a2342;border-color:var(--y)}
+#big{position:fixed;inset:0;background:#0a2342e6;display:grid;place-items:center;z-index:5}#big canvas{border:3px solid #fff;border-radius:12px;max-width:94vw}
+@media(pointer:coarse){#touch{display:block}#ovl{display:none}#map{bottom:auto;top:62px;width:120px;height:120px}#score{display:none}#dial{bottom:auto;top:62px;width:130px;height:130px}#tl{left:16px;bottom:26px}#tr{left:96px;bottom:26px}#tg{right:16px;bottom:26px}#tb{right:96px;bottom:26px}#thb{right:16px;bottom:106px}#thorn{left:16px;bottom:106px}#tflash{left:96px;bottom:106px}#tfuel{right:96px;bottom:106px}#tmaj{right:16px;bottom:186px}#touch #tmaj[aria-pressed=true]{background:#1040ff}#pump{bottom:190px}}
+@media(max-width:999px),(max-height:619px){
+body.menu #menu{display:flex;flex-direction:column;gap:14px;inset:auto 0 0;height:60%;overflow-y:auto;pointer-events:auto;background:#08203f;border-radius:18px 18px 0 0;padding:16px 16px 0;scrollbar-width:thin}
+#menu::before,#menu h1{display:none}#auto,#jazda,#garaz{position:static;width:auto;max-height:none}#auto{order:1;flex:none}#garaz{order:0;flex:none;grid-template-columns:1fr}#jazda{order:2;flex:none;padding:0;background:none;overflow:visible}
+.sip{display:none}#karty button{width:124px;height:92px;padding:0 6px 7px}#karty img{width:110px;height:55px}
+#cname{font-size:28px}#cinfo{min-height:0;max-width:none}#places{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}#places button:first-child:nth-last-child(odd){grid-column:auto}
+#go{position:sticky;bottom:0;order:3;flex:none;height:58px;margin:0 0 max(12px,env(safe-area-inset-bottom));box-shadow:0 0 0 12px #08203f}}
+@media(min-width:620px) and (max-height:619px){body.menu #menu{inset:0 0 0 auto;width:52%;height:auto;border-radius:18px 0 0 18px}}
+@media(max-width:560px){#stav{grid-template-columns:1fr}#ltxt{text-align:left}#load figcaption{bottom:128px}}
+@media(max-width:900px){#top{width:auto;top:66px}#line{display:none}#map{width:140px;height:140px}#dial{width:150px;height:150px}}
+@media(max-width:900px) and (pointer:coarse){#top{top:max(12px,env(safe-area-inset-top));left:12px;transform:none}#place{font-size:17px;padding:5px 12px 2px}#map{width:112px;height:112px}#dial{width:120px;height:120px}}
+@media(max-width:640px){body[data-prevod=m] #tgears{left:8px;right:8px;bottom:264px}#touch #tgears button{width:44px;height:44px}}
+@media(max-width:480px){#btns button{padding:0 10px;font-size:14px}#breset{display:none}}
+@media(min-aspect-ratio:5/4) and (pointer:fine){body.in:not([data-prevod=m]) #dial{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}#load figure img{animation:none}#karty{scroll-behavior:auto}}
+</style></head>
+<body>
+<canvas id="c" aria-label="Pohľad na cestu"></canvas>
+<div id="load"><div id="zabery"></div><h1>Rajecká dolina: jazda</h1><div id="stav"><span id="tip"></span><span id="ltxt" role="status">Pripravujem cestu</span><i><b id="lbar"></b></i></div></div>
+<script>
+// Obrázky počas načítavania: striedajú sa čisto cez CSS, lebo skript je vtedy zaneprázdnený. Fotí ich _foto.js.
+{
+  const Z = [['rajec', 'Bavorská šelka v Rajci', 'BMW M3 na námestí pred radnicou', 78], ['aphrodite', 'Rajecké Teplice', 'Porsche 911 pri Aphrodite', 33], ['zilina', 'Žilina', 'Audi RS 6 pod katedrálou', 30], ['policia', 'Nočná hliadka', 'Superb v civile zapol majáky', 78], ['dolina', 'Rajecká dolina', 'Land Cruiser na ceste do Žiliny', 30], ['teplice', 'Stred Teplíc', 'Lexus IS 350 pred mestským úradom', 78], ['lucka', 'Lietavská Lúčka', 'Octavia RS pri cementárni', 33], ['noc', 'Noc v Žiline', 'Nissan GT-R pred hotelom Slovakia', 78]];
+  const n = Z.length, s = Math.random() * n | 0, D = 5, R = document.getElementById('zabery'); // jeden záber 5 s, prelínanie je v @keyframes zaber (15 % = 1,2 záberu)
+  R.style.setProperty('--celk', n * D + 's');
+  R.innerHTML = Z.map((_, i) => { const [o, a, b, x] = Z[(s + i) % n]; return `<figure style="--od:${i * D - 1}s;--px:${x}%"><img src="obr/${o}.webp" alt=""${i ? '' : ' fetchpriority="high"'}><figcaption><b>${a}</b><span>${b}</span></figcaption></figure>` }).join('');
+  const T = ['Klávesou C prepneš pohľad z auta.', 'Podrž T pri stojane a natankuješ.', 'Medzerník je ručná brzda.', 'Klávesou F zablikáš pomalému pred sebou.', 'M otvorí mapu celej doliny.', 'Autá v civile majú pod klávesou B majáky.', 'Klávesou R sa vrátiš na cestu.'];
+  document.getElementById('tip').textContent = T[Math.random() * T.length | 0];
+}
+</script>
+<section id="menu" aria-label="Výber auta a štartu">
+<div id="auto"><h1>Rajecká dolina: jazda</h1>
+<div aria-live="polite"><b id="cname"></b><p id="cinfo"></p></div>
+<div id="cisla"><div><b id="n1"></b>výkon</div><div><b id="n2"></b>najviac</div><div><b id="n3"></b>pohon</div></div>
+<dl><dt>Zrýchlenie</dt><dd><i id="b2"></i></dd><dt>Priľnavosť</dt><dd><i id="b3"></i></dd><dt>Terén</dt><dd><i id="b4"></i></dd></dl>
+<fieldset><legend>Farba: <b id="fname"></b></legend><div class="row" id="cols"></div></fieldset></div>
+<div id="jazda">
+<fieldset><legend>Odkiaľ vyrazíš</legend><div id="places"></div></fieldset>
+<fieldset><legend>Denná doba</legend><div class="row" id="tods"></div></fieldset>
+<details><summary>Nastavenia</summary><div>
+<fieldset><legend>Prevodovka</legend><div class="row" id="prevs"></div></fieldset>
+<fieldset><legend>Pohľad</legend><div class="row" id="views"></div></fieldset>
+<fieldset><legend>Grafika</legend><div class="row" id="quals"></div></fieldset>
+<fieldset id="fpohyb"><legend>Rozmazanie pri pohybe</legend><div class="row" id="pohyb"></div></fieldset>
+<fieldset><legend>Zvuk</legend><div class="row" id="snds"></div></fieldset></div></details>
+<details id="ovl"><summary>Ovládanie</summary><div><div id="keys"><b>Šípky / WASD</b><span>plyn, brzda, volant</span><b>Medzerník</b><span>ručná brzda</span><b>W + S naraz</b><span>v stoji pretáčanie kolies, s volantom sa točíš</span><b>1 až 7</b><span>manuál: zaradiť stupeň</span><b>0, 9</b><span>manuál: neutrál, spiatočka</span><b>C</b><span>zmena pohľadu</span><b>H, F</b><span>klaksón, blikanie diaľkovými</span><b>Q, E</b><span>smerovky</span><b>B</b><span>majáky a siréna (autá v civile)</span><b>T</b><span>tankovanie na pumpe (podržať)</span><b>L, R, M</b><span>svetlá, návrat na cestu, mapa</span><b>V, myš</b><span>pohľad dozadu, obzeranie</span><b>Esc</b><span>táto ponuka</span></div></div></details>
+<details><summary>O mape</summary><div><small>Cesty, budovy a rieky: © <a href="https://www.openstreetmap.org/copyright">prispievatelia OpenStreetMap</a>. Výšky ciest a terénu: letecké laserové skenovanie © ÚGKK SR (DMR 5.0) cez <a href="https://mapterhorn.com/attribution/">Mapterhorn</a>. Farby striech: Ortofoto © GKÚ Bratislava, NLC. Hra nie je spojená s výrobcami áut ani s čerpacími stanicami.</small></div></details>
+<details id="autori"><summary>Autori</summary><div><small>Modely áut zo Sketchfabu, pre hru upravené a zjednodušené: Skoda Octavia RS 2020 – <a href="https://sketchfab.com/3d-models/none-d567807ce57e415ba9a1ffdf07e0cf5b">D_U</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>), VW Passat B8 – <a href="https://sketchfab.com/3d-models/none-de203c04b4da40c8beb9a460ffe3eb7e">D_U</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>), Skoda Fabia Mk.2 – <a href="https://sketchfab.com/3d-models/none-e2e0be2c52994e3bb6cae225f3e7482d">barking_dogo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>), Skoda Felicia – <a href="https://sketchfab.com/3d-models/none-1ff62fd01ecb4dd8bd01fd098b499c05">SimonStrikesBack</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>), Kia Ceed – <a href="https://sketchfab.com/3d-models/none-2874517681bc475e904f81ecf5dcb1db">JakobOlbracht</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>), Dacia Duster – <a href="https://sketchfab.com/3d-models/none-ea275644cd634593b6a97eacf0ede405">solid3DDD / Danut_Stanciu</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>), VW T6 – <a href="https://sketchfab.com/3d-models/none-b36c0e9bf97b479f9193cce337f4d4c2">IrisProcess</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>), Fiat Ducato – <a href="https://sketchfab.com/3d-models/none-8a651ad182414bb0a8b6c6d8d5bd7c01">razor24</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>), BMW M3 G80 – <a href="https://sketchfab.com/3d-models/none-e7d8be35e2f34b7f84e0543fff7fda27">Cherk</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>), Porsche 911 Turbo S (992) – <a href="https://sketchfab.com/3d-models/none-b364d1710bc24c76ac0c613fbbaea8f0">S.K.</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>), Nissan GT-R – <a href="https://sketchfab.com/3d-models/none-5f5781614c6f4ff4b7cb1d3cff9d931c">iSteven</a> (<a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC</a>, len nekomerčne). Ostatné autá sú vlastné. Obloha: <a href="https://polyhaven.com/">Poly Haven</a> (CC0), Greg Zaal a Jarod Guest. Zvuk motora RS 6: nahrávka Pole Position, <a href="https://sonniss.com/gameaudiogdc">Sonniss GDC 2019</a>.</small></div></details>
+</div>
+<div id="garaz"><div class="row" id="znacky" role="group" aria-label="Značka"></div>
+<button class="sip" id="prev" type="button" aria-label="Predchádzajúce auto"><svg viewBox="0 0 24 24"><path d="M16 3 6 12l10 9z"/></svg></button><div id="karty" role="group" aria-label="Auto"></div><button class="sip" id="next" type="button" aria-label="Ďalšie auto"><svg viewBox="0 0 24 24"><path d="m8 3 10 9-10 9z"/></svg></button>
+<button id="go" type="button">Jazdiť</button></div>
+</section>
+<div id="hud">
+<div id="top"><span id="place"></span><div id="line"><i style="left:0"></i><i style="left:21%"></i><i style="left:34.9%"></i><i style="left:72.5%"></i><i style="left:100%"></i><span id="dot"></span></div></div>
+<div id="score">Predbehnuté <b id="count">0</b></div>
+<div id="btns"><button id="breset" type="button">Na cestu</button><button id="bview" type="button">Do auta</button><button id="bmenu" type="button">Ponuka</button></div>
+<canvas id="map" width="320" height="320" aria-label="Mapa okolia, kliknutím sa zväčší"></canvas><canvas id="dial" width="360" height="360" aria-label="Rýchlomer"></canvas>
+<div id="msg" role="status"></div><div id="pump" hidden><span id="ptxt"></span><b id="plit"></b></div>
+<div id="touch"><button id="tl" type="button" aria-label="Vľavo"><svg viewBox="0 0 24 24"><path d="M16 3 6 12l10 9z"/></svg></button><button id="tr" type="button" aria-label="Vpravo"><svg viewBox="0 0 24 24"><path d="m8 3 10 9-10 9z"/></svg></button><button id="tg" type="button">Plyn</button><button id="tb" type="button">Brzda</button><button id="thb" type="button">Ručná</button><button id="thorn" type="button">Trúb</button><button id="tflash" type="button">Blik</button><button id="tfuel" type="button" hidden>Tankuj</button><button id="tmaj" type="button" aria-pressed="false" hidden>Maják</button><div id="tgears"></div></div>
+</div>
+<div id="big" hidden><canvas id="bigc" aria-label="Mapa celej doliny"></canvas></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="teplice.js"></script>
+<script src="svet.js"></script>
+<script src="stavby.js"></script>
+<script src="miesta.js"></script>
+<script src="miesta2.js"></script>
+<script src="miesta3.js"></script>
+<script src="miesta4.js"></script><script src="miesta5.js"></script><script src="miesta6.js"></script>
+<script src="miesta7.js"></script>
+<script src="miesta8.js"></script>
+<script src="miesta9.js"></script>
+<script src="miesta10.js"></script>
+<script src="podniky.js"></script>
+<script src="znacky.js"></script>
+<script src="auta.js"></script>
+<script src="vlak.js"></script>
+<script src="premavka.js"></script>
+<script src="zvuk.js"></script>
+<script src="stromy.js"></script>
+<script src="ultra.js"></script>
+<script src="hra.js"></script>
+</body></html>
