@@ -723,14 +723,14 @@ function kresli(c, d, dt) {      // auto v premávke: raz za snímku
   if (c.ur > 1 || c.pu > 1 && c.mt < 1) { c.g.updateMatrix(); const M = c.g.matrix.elements, b = (c.bb || 0) + c.cell * 4, k = c.pt.color; if (c.ur > 1) doFloty(c.id, c.ur - 1, M, k.r, k.g, k.b, c.mt, c.brOn ? 1 : 0, b, c.spin, d); if (c.pu > 1 && c.mt < 1) doFloty(c.id, c.pu - 1, M, k.r, k.g, k.b, -Math.max(c.mt, .001), c.brOn ? 1 : 0, b, c.spin, d) }
 }
 function svetla(c, v) { for (const o of v.bl) o.visible = !!(c.bb & 1); for (const o of v.br) o.visible = !!(c.bb & 2); if (v.bz !== c.brOn) { v.bz = c.brOn; for (const o of v.brk) { o.userData.m = c.brOn ? m.on : m.tail; o.material = v.sl ? riedky(v.sl, o.userData.m) : o.userData.m } } }// pred štartom: premávka a parkovisko, auto hráča; ostatné presné modely sa doťahujú počas jazdy
-async function nacitaj(ci, say) {
-  const zive = [...new Set([...MIX, ...PKM])].filter(q => M7[q]?.big !== 'truck'), L = [...zive.flatMap(q => [[q, 3], [q, 2], [q, 1]]), ...SPEC.map(q => q.mod || q.id).filter(q => q !== 'truck' && !zive.includes(q)).map(q => [q, 1])]; if (SPEC[ci]?.id !== 'truck') L.push([SPEC[ci]?.mod || SPEC[ci]?.id || 'octRS', 0]); let n = 0, i = 0; await Promise.all(Array.from({ length: 8 }, async () => { while (i < L.length) { const [a, b] = L[i++]; await nahraj(a, b); say?.(++n / L.length) } }));
+async function nacitaj(ci, say, nizka) {
+  const zive = [...new Set([...MIX, ...PKM])].filter(q => M7[q]?.big !== 'truck'), L = [...zive.flatMap(q => [[q, 3], [q, 2], [q, 1]]), ...SPEC.map(q => q.mod || q.id).filter(q => q !== 'truck' && !zive.includes(q)).map(q => [q, 1])]; if (SPEC[ci]?.id !== 'truck' && !nizka) L.push([SPEC[ci]?.mod || SPEC[ci]?.id || 'octRS', 0]); let n = 0, i = 0; await Promise.all(Array.from({ length: 8 }, async () => { while (i < L.length) { const [a, b] = L[i++]; await nahraj(a, b); say?.(++n / L.length) } }));
 }
 const cakaj = s => { const k = s.mod || s.id; return k === 'truck' || BM[k + 0] ? null : nahraj(k, 0) };      // kamión sa skladá v hre, súbor nemá
 async function dotiahni() { for (const s of SPEC) { await cakaj(s); await new Promise(q => setTimeout(q, 1500)) } if (QK >= 1) for (const id of new Set(MIX)) if (!M7[id].big && !BM[id + 0]) { await nahraj(id, 0); await new Promise(q => setTimeout(q, 900)) } }
-function player(s, color, nav) {
+function player(s, color, nav, nizka) {      // nizka = stačí jednoduchší model (Nízka grafika)
   const root = new T.Group(), body = new T.Group(), inn = new T.Group(); body.add(inn); inn.rotation.y = -Math.PI / 2; root.add(body); root.rotation.order = 'YXZ';
-  const pt = paint(color); lak(pt, s, color); const mid = s.mod || s.id, lod = BM[mid + 0] ? 0 : 1, M = BM[mid + lod], pm = plateMat('ZA', '064RT'), cab = [], bl = [], br = []; for (const p of M ? telo(mid, lod, pt, 0) : group(parts(s, pt))) { const me = new T.Mesh(p.g, p.mt === m.plate ? pm : p.mt); me.castShadow = p.k !== 'badge' && p.k !== 'plate' && p.mt !== m.siet && p.mt !== m.hex; inn.add(me); if (p.k === 'cab' || s.id === 'truck') cab.push(me); if (p.k === 'bl') { bl.push(me); me.visible = false } if (p.k === 'br') { br.push(me); me.visible = false } }
+  const pt = paint(color); lak(pt, s, color); const mid = s.mod || s.id, lod = BM[mid + 0] && !(nizka && BM[mid + 1]) ? 0 : 1, M = BM[mid + lod], pm = plateMat('ZA', '064RT'), cab = [], bl = [], br = []; for (const p of M ? telo(mid, lod, pt, 0) : group(parts(s, pt))) { const me = new T.Mesh(p.g, p.mt === m.plate ? pm : p.mt); me.castShadow = p.k !== 'badge' && p.k !== 'plate' && p.mt !== m.siet && p.mt !== m.hex; inn.add(me); if (p.k === 'cab' || s.id === 'truck') cab.push(me); if (p.k === 'bl') { bl.push(me); me.visible = false } if (p.k === 'br') { br.push(me); me.visible = false } }
   const wh = []; for (const x of s.wx) for (const z of [1, -1]) { const st = new T.Group(), w = M ? kolesoM(M, z) : wheel(s, z); st.position.set(x, s.wr, z * (M ? s.tz : s.W / 2 - s.W * .075)); st.add(w); st.add(w.userData.cal); const i2 = new T.Group(); i2.rotation.y = -Math.PI / 2; i2.add(st); root.add(i2); wh.push({ st, w, front: x > 0, x, z }) }
   const co = new T.Group(); inn.add(co); co.visible = false; const vn = interier(s.vnu ? { ...s, ...s.vnu } : s, co, nav, pt);
   const sp = new T.SpotLight('#fff1d0', 0, 130, .56, .75, 1.3); sp.position.set(s.L / 2 - .2, s.hood + .25, 0); sp.target.position.set(s.L / 2 + 24, -.5, 0); inn.add(sp, sp.target);
@@ -743,16 +743,16 @@ const PKM = ['oct3', 'fab', 'golf', 'ceed', 'oct2', 'felic', 'dus', 'pas', 'spor
 const odtien = (id, k) => { if (id === 'bus') return '#3f74c4'; const F = id === 'duc' || id === 't6' || id === 'berl' ? BIELE : FARBY[id] || FARBY[{ sport: 'sportage', octRSl: 'octRS', golf: 'gti' }[id]], q = F ? F[k % F.length] : PAINT[k % PAINT.length]; return typeof q === 'string' ? q : q[0] };
 let PKT = 0, pkx = 1e9, pkz = 1e9, PKL = [], pkR = 0, pkC = 0; const pkc = new T.Color(), pkO = new T.Object3D();
 function parkovane(scene, px, pz, qual) {
-  const t = performance.now(), dt = Math.min(.1, (t - pkC) / 1e3); pkC = t; FSC ??= scene; QK = qual ? 1 : .55;
+  const t = performance.now(), dt = Math.min(.1, (t - pkC) / 1e3); pkC = t; FSC ??= scene; QK = qual ? 1 : .27;
   if (t >= PKT && !(Math.hypot(px - pkx, pz - pkz) < 12 && t < PKT + 1500)) {
-    PKT = t + 500; pkx = px; pkz = pz; const R = qual ? 300 : 120, L = [];
+    PKT = t + 500; pkx = px; pkz = pz; const R = qual ? 300 : 90, L = [];
     for (const c of SV.chunks.values()) { if (!c.pk || !c.ok || Math.hypot(c.x - px, c.z - pz) > R + 360) continue; if (!c.pkc) { c.pkc = 1; for (const p of c.pk) { if (p[3] % 100 > 58) continue; const s = M7[PKM[(p[3] * 7 >> 2) % PKM.length]], f = Math.sin(p[2]), g = Math.cos(p[2]), a = s.L / 2, b = s.W / 2, C = [[a, b], [a, -b], [-a, -b], [-a, b]].map(([u, v]) => [p[0] + f * u + g * v, p[1] + g * u - f * v]), X = C.map(q => q[0]), Z = C.map(q => q[1]); c.cols.push({ x: X, z: Z, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z), t: 9, yt: SV.hAt(p[0], p[1]) + s.H }) } } for (const p of c.pk) { if (p[3] % 100 > 58) continue; const d = Math.hypot(p[0] - px, p[1] - pz); if (d < R) L.push([d, p]) } }
-    const MAX = qual ? 110 : 40; L.sort((a, b) => a[0] - b[0]); pkR = L.length > MAX ? L[MAX][0] : R; PKL = L.slice(0, MAX).map(([, p]) => {
+    const MAX = qual ? 110 : 24; L.sort((a, b) => a[0] - b[0]); pkR = L.length > MAX ? L[MAX][0] : R; PKL = L.slice(0, MAX).map(([, p]) => {
       if (p.st) return p.st; const id = PKM[(p[3] * 7 >> 2) % PKM.length], s = M7[id], f = Math.sin(p[2]), g = Math.cos(p[2]), a = s.wx[0], y0 = SV.hAt(p[0] - f * a, p[1] - g * a), y1 = SV.hAt(p[0] + f * a, p[1] + g * a), o = p[3] % 3 === 0; pkO.position.set(p[0], (y0 + y1) / 2 + .06, p[1]); pkO.rotation.set(-Math.atan2(y1 - y0, 2 * a) * (o ? -1 : 1), p[2] + (o ? Math.PI : 0), 0, 'YXZ'); pkO.updateMatrix(); pkc.set(odtien(id, p[3] >> 3)); return p.st = { id, x: p[0], z: p[1], M: new Float32Array(pkO.matrix.elements), r: pkc.r, g: pkc.g, b: pkc.b, ur: -1, pu: -1, mt: 1, cell: p[3] >> 1 & 31 }
     });
   }
   parkInfo.n = PKL.length; for (const q of PKL) {
-    const d = Math.hypot(q.x - px, q.z - pz); if (d > pkR) { q.ur = -1; continue } const n = uroven(q.id, q.ur, d * 1.9, 2), ok = cl((pkR - d) / 20, .02); if (n !== q.ur && q.mt >= 1) { q.pu = q.ur; q.ur = n; q.mt = 0 } if (q.mt < 1) q.mt = Math.min(1, q.mt + Math.max(dt, .004) / .45);
+    const d = Math.hypot(q.x - px, q.z - pz); if (d > pkR) { q.ur = -1; continue } const n = uroven(q.id, q.ur, d * 1.9, qual ? 2 : 3), ok = cl((pkR - d) / 20, .02); if (n !== q.ur && q.mt >= 1) { q.pu = q.ur; q.ur = n; q.mt = 0 } if (q.mt < 1) q.mt = Math.min(1, q.mt + Math.max(dt, .004) / .45);
     doFloty(q.id, q.ur - 1, q.M, q.r, q.g, q.b, Math.min(q.mt, ok), 0, q.cell * 4, 0, d); if (q.pu > 1 && q.mt < 1) doFloty(q.id, q.pu - 1, q.M, q.r, q.g, q.b, -Math.max(q.mt, .001), 0, q.cell * 4, 0, d);
   }
   flush(); parkInfo.tri = flI.tri;

@@ -1447,7 +1447,7 @@ function update(px, pz, cam, ms = 5) {
 const chunkAt = (x, z) => chunks.get(key(Math.floor(x / CH), Math.floor(z / CH)));
 
 // Auto zlomí plot: diel spadne na zem
-function smash(x, z, rad) { const c = chunkAt(x, z); let n = 0; if (c && c.fen) for (const f of c.fen) if (!f[5] && Math.abs(f[0] - x) + Math.abs(f[1] - z) < rad * 2 + 2) { const ux = Math.cos(f[4]), uz = -Math.sin(f[4]), dx = x - f[0], dz = z - f[1], a = Math.max(-1.25, Math.min(1.25, dx * ux + dz * uz)); if (Math.hypot(dx - ux * a, dz - uz * a) > rad) continue; f[5] = 1; n++; const m = new T.Matrix4().makeRotationY(f[4]).multiply(new T.Matrix4().makeRotationX((dx * uz - dz * ux > 0 ? 1 : -1) * 1.42)); m.setPosition(f[0] - c.x, hAt(f[0], f[1]) + .12, f[1] - c.z); f[2].setMatrixAt(f[3], m); f[2].instanceMatrix.needsUpdate = true } return n }
+function smash(x, z, rad) { const c = chunkAt(x, z); let n = 0; if (c && c.fen) for (const f of c.fen) if (!f[5] && Math.abs(f[0] - x) + Math.abs(f[1] - z) < rad * 2 + 2) { const ux = Math.cos(f[4]), uz = -Math.sin(f[4]), dx = x - f[0], dz = z - f[1], a = Math.max(-1.25, Math.min(1.25, dx * ux + dz * uz)); if (Math.hypot(dx - ux * a, dz - uz * a) > rad) continue; f[5] = 1; n++; const m = new T.Matrix4().makeRotationY(f[4]).multiply(new T.Matrix4().makeRotationX((dx * uz - dz * ux > 0 ? 1 : -1) * 1.42)); m.setPosition(f[0] - c.x, hAt(f[0], f[1]) + .12, f[1] - c.z); f[2].setMatrixAt(f[3], m); f[2].instanceMatrix.needsUpdate = true } if (n && typeof NIZKA !== 'undefined') NIZKA.zmena(); return n }
 
 // Náraz do budovy alebo stromu: vráti normálu von
 function solid(x, z, rad, py) {
