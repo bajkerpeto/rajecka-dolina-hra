@@ -632,14 +632,14 @@ async function doplnSvetla(id, lod, M) {
   for (const e of [1, -1]) { const o = q.length / 3; for (let i = 0; i <= n; i++) { const f = i ? i / n * 6.2832 : 0, r = i ? R : 0; [B.x, y, z].forEach((g, j) => q.push(Math.round((g + N0[j] * B.h + (U[j] * Math.cos(f) + W[j] * Math.sin(f)) * r) * (j === 2 ? e : 1) / M.mier))); N.push(N0[0] * 127, N0[1] * 127, N0[2] * 127 * e, 0); if (i) { const g = i % n + 1; e > 0 ? I.push(o, o + i, o + g, o, o + g, o + i) : I.push(o, o + g, o + i, o, o + i, o + g) } } }
   M.casti.push({ mt: 'svetlo', k: 'body', nv: q.length / 3, q: new Int16Array(q), N: new Int8Array(N), I: new Uint16Array(I), uv: null });
 }
-const LAMPA = { fab: [.70, .57, .055] };      // [výška, vzdialenosť od osi, polomer] šošovky, keď ju nemožno odvodiť z modelu
+const LAMPA = { fab: [.70, .57, .055], pas: [.71, .73, .035] };      // [výška, vzdialenosť od osi, polomer] šošovky, keď ju nemožno odvodiť z modelu
 async function nahraj(id, lod) {
   const k = id + lod; return FAZ[k] ??= (async () => {
     try {
       const r = await fetch('auta/' + k + '.bin'); if (!r.ok) throw new Error(r.status); let b = await r.arrayBuffer(); const h = new Uint8Array(b, 0, 2); if (h[0] === 31 && h[1] === 139) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
       const n = new DataView(b).getUint32(0, true), M = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), al = v => v + 3 & ~3; let o = 4 + n;
       M.casti = M.d.map(([mt, k, nv, ni, w, tx]) => { const q = new Int16Array(b, o, nv * 3); o += al(nv * 6); const N = new Int8Array(b, o, nv * 4); o += nv * 4; const uv = tx ? new Uint16Array(b, o, nv * 2) : null; if (tx) o += nv * 4; const I = w === 4 ? new Uint32Array(b, o, ni) : new Uint16Array(b, o, ni); o += al(ni * w); return { mt, k, nv, q, N, I, uv } }); if (M.casti.some(c => c.uv)) await obraz(id); if (id === 'dus') M.casti = M.casti.filter(c => c.mt !== 'interier');
-      await doplnSvetla(id, lod, M); BM[k] = M; if (!lod || !BM[id + 'x']) { BM[id + 'x'] = 1; for (const s of [M7[id], ...SPEC.filter(q => (q.mod || q.id) === id)]) if (s) Object.assign(s, { wx: M.wx, wr: M.wr, L: M.L, W: M.W, tz: M.kol.y - M.kol.w / 2, mod: id }) } return M;
+      if (id === 'pas') for (const c of M.casti) if (c.mt === 'svetlo') c.mt = 'lampa'; await doplnSvetla(id, lod, M); BM[k] = M; if (!lod || !BM[id + 'x']) { BM[id + 'x'] = 1; for (const s of [M7[id], ...SPEC.filter(q => (q.mod || q.id) === id)]) if (s) Object.assign(s, { wx: M.wx, wr: M.wr, L: M.L, W: M.W, tz: M.kol.y - M.kol.w / 2, mod: id }) } return M;
     } catch (e) { console.warn('model', k, e); return null }
   })();
 }

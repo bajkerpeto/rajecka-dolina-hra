@@ -311,7 +311,7 @@ function roadMat(k) {
     g.drawImage(rdBase, 0, 0); const a = w * .045, b = w * .955, t = n > 2 ? 9 : 10, X = [], ln = (x, y) => { g.fillStyle = '#e6e5dc'; g.fillRect(x - t / 2, 0, t, y); X.push(x) }; if (e === 1 || e === 2) ln(a + t / 2, h); if (e === 1 || e === 3) ln(b - t / 2, h);
     if (c) for (let i = 1; i < n; i++) { const x = a + (b - a) * i / n; if (i === dv) { if (n > 3) { ln(x - t, h); ln(x + t, h) } else ln(x, h) } else ln(x, c === 2 ? h : h / 3) }
     const r = rng(n * 7 + c); for (const x of X) for (let i = 0; i < 420; i++) { g.fillStyle = `rgba(75,76,80,${.15 + r() * .5})`; g.fillRect(x - t / 2 + r() * t, r() * h, 1 + r() * 2.5, 1 + r() * 5) }
-  }); return povrch(m, true);
+  }); if (ultraV) UL.foto(m, UL.cestaF(k)); return povrch(m, true);
 }
 // Najbližší okraj cesty aj so smerom od nej. co: 0 bežné cesty, 1 účelové, 2 krátke mosty
 const ok = { d: 1e9, w: null, ux: 0, uz: 0, fx: 0, fz: 0 };
@@ -364,6 +364,12 @@ function grain(g, w, h, amt, n = 9000, max = 2.2) { const r = rng(w + n); for (l
 // ---------- povrch ciest a chodníkov ----------
 // Drsnosť a nerovnosť kreslí spoločná mapa (červená = výška zrna, zelená = drsnosť, v stopách kolies hladšia); veľké škvrny z polohy vo svete rozbijú opakovanie textúry.
 const SUM = { value: null }; let zrno;
+// Dážď v Ultra: krúžky od kvapiek v mlákach a svetlo lampy alebo auta natiahnuté po mokrej ceste
+const DAZD = `
+vec2 kruhy(vec2 p,float vz){vec2 o=vec2(0.);float f=smoothstep(34.,12.,vz);if(f<=0.)return o;for(int k=0;k<2;k++){vec2 q=p*(2.6+float(k)*1.3)+float(k)*7.3,c=floor(q);float t=uTd*1.25+fract(sin(dot(c,vec2(12.9,78.2)))*43758.5),n=floor(t);t-=n;vec2 h=fract(sin(vec2(dot(c,vec2(39.3,11.1)),dot(c,vec2(73.1,52.2)))+n*1.7)*43758.5);vec2 d=q-c-.3-h*.4;float r=length(d),e=r-t*.42;o+=d/max(r,.02)*sin(e*52.)*smoothstep(.13,0.,abs(e))*(1.-t)*smoothstep(.5,.4,r);}return o*f*.16;}
+// odraz svetla je dlhý a tenký: naprieč pohľadu úzky (ax), pozdĺž natiahnutý (ay); najsilnejší v mláke
+float mokro(vec3 L,vec3 I,vec3 n,float nv,float kal){float d2=dot(L,L);if(d2>5000.)return 0.;L*=inversesqrt(d2);vec3 h=normalize(L-I);vec2 t=normalize(I.xz+1e-5),g=h.xz-n.xz*h.y;float ax=mix(.045,.018,kal),ay=mix(.3,.12,kal),x=dot(g,vec2(-t.y,t.x))/ax,y=dot(g,t)/ay,q=x*x+y*y+h.y*h.y,f=.03+.97*pow(1.-max(0.,dot(L,h)),5.),s=f*min(1./(4.*nv),5.)*max(0.,L.y)/(3.14*ax*ay*q*q);return s/(1.+s*.7)*mix(.4,1.,kal)/(d2*.3+7.);}
+`;
 function povrch(m, cesta) {
   zrno ??= tex(512, 1024, (g, w, h) => {
     const im = g.createImageData(w, h), r = rng(61); for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { const u = x / w; let s = 0; for (const c of [.17, .3, .7, .83]) s = Math.max(s, 1 - Math.abs(u - c) / .065); im.data[i] = 90 + r() * 165; im.data[i + 1] = 150 + r() * 70 - Math.max(0, s) * 95; im.data[i + 3] = 255 } g.putImageData(im, 0, 0) }, { lin: 1 });
@@ -371,7 +377,7 @@ function povrch(m, cesta) {
   m.onBeforeCompile = s => {
     s.uniforms.zT = { value: zrno }; s.uniforms.nT = SUM;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSv;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSv=(modelMatrix*vec4(position,1.)).xz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSv;uniform sampler2D zT,nT;\n#ifdef SHADOWMAP_TYPE_PCF\nuniform vec4 uLa[6];\n#endif').replace('#include <map_fragment>', `#include <map_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSv;uniform sampler2D zT,nT;\n#ifdef SHADOWMAP_TYPE_PCF\n#ifdef CESTA\nuniform sampler2D uTm;\n#endif\n#ifndef SN\n#define SN\nuniform float uSn;\n#endif\nuniform vec4 uLa[6],uSv[8];uniform vec3 uSc[8];uniform float uDz,uTd,uNoc;' + DAZD + '\n#endif').replace('#include <map_fragment>', `#include <map_fragment>
       vec2 zr=texture2D(zT,vUv).rg;float jas=dot(diffuseColor.rgb,vec3(.333)),sk=texture2D(nT,vSv*.0121).r*.6+texture2D(nT,vSv*.0027+.37).r*.4,ciara=0.,zap=0.;
       #ifdef CESTA
         ciara=smoothstep(.22,.42,jas);
@@ -380,19 +386,70 @@ function povrch(m, cesta) {
         diffuseColor.rgb*=mix(1.+(sk-.5)*.95,1.+(sk-.5)*.2,ciara)*(1.-.24*zap*(1.-ciara));
       #else
         diffuseColor.rgb*=1.+(sk-.5)*.34;
+      #endif
+      #ifdef SHADOWMAP_TYPE_PCF
+      float nizke=max(smoothstep(.42,.15,uZs.y),uNoc);   // suchý lesk len pri nízkom slnku a v noci
+      #if FOTO>0
+      // veľké mäkké škvrny, prach a hlina pri nerovnom okraji: vzor fotky sa neopakuje
+      float skv,pra=0.;{vec4 a1=texture2D(uDe,vSv*.0137),a2=texture2D(uDe,vSv.yx*.0041+.3);float q1=a1.a*.55+a2.a*.45;skv=smoothstep(.5,.66,q1);diffuseColor.rgb*=(1.-.24*skv*(1.-.6*ciara))*(1.+.16*smoothstep(.48,.34,q1)*(1.-ciara));
+        #ifdef CESTA
+        float e=min(vUv.x,1.-vUv.x)*7.,n1=texture2D(uDe,vSv*.31).b,n2=texture2D(uDe,vSv*.071).a,n3=texture2D(uDe,vSv*2.7).b;e+=3.*smoothstep(1.5,.6,texture2D(uTm,vSv/336.).r*4.);   // kde sa stretnú dve cesty, okraj nie je
+        pra=smoothstep(1.1,0.,e+(n1*.5+n2*.5-.5)*2.4);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.29,.255,.205)*(.65+.7*n3),pra*.5*(1.-.65*ciara));
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.12,.115,.06),vec3(.27,.24,.19),smoothstep(.4,.62,n3)),.85*smoothstep(.2,.04,e+(n1-.5)*.9+(n3-.5)*.25));
+        #endif
+      }
+      #endif
+      // dážď: mokrý povrch je tmavší; mláky s mäkkým okrajom stoja v stopách kolies a pri krajoch
+      float kal=0.;vec2 rip=vec2(0.);if(uDz>0.){float n=texture2D(nT,vSv*.021).r*.5+texture2D(nT,vSv*.083+.3).r*.3+texture2D(nT,vSv*.0063).r*.2;
+        #ifdef CESTA
+        vec4 st=max(vec4(0.),1.-abs(vUv.x-vec4(.17,.3,.7,.83))/.075);n+=.13*max(max(st.x,st.y),max(st.z,st.w))+.2*max(smoothstep(.09,.01,vUv.x),smoothstep(.91,.99,vUv.x));
+        #endif
+        kal=smoothstep(.58,.7,n);diffuseColor.rgb*=mix(mix(.5,.36,kal),.8,ciara);if(kal>0.)rip=kruhy(vSv,length(vViewPosition))*kal;}
       #endif`).replace('#include <roughnessmap_fragment>', `float roughnessFactor=roughness;
       #ifdef CESTA
         roughnessFactor=mix(roughness+(zr.g-.7)*.42+(sk-.5)*.12+zap*.05,.6,ciara);
       #else
         roughnessFactor=roughness+(zr.g-.7)*.16-jas*.12;
       #endif
-      roughnessFactor=clamp(roughnessFactor,.55,1.);`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      {float vz=length(vViewPosition),vy=(jas*.9+zr.r*.22)*.012*(1.-smoothstep(6.,26.,vz));vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);normal=normalize(abs(dt)*normal-sign(dt)*(dFdx(vy)*r1+dFdy(vy)*r2)+normal*1e-7);}`).replace('#include <output_fragment>', `
+      roughnessFactor=clamp(roughnessFactor,.55,1.);
+      #ifdef SHADOWMAP_TYPE_PCF
+      #if FOTO>0
+      // stopy kolies sú vyhladené, okraje, prach a záplaty drsnejšie
+      #ifdef CESTA
+      {vec4 s4=max(vec4(0.),1.-abs(vUv.x-vec4(.17,.3,.7,.83))/.08);roughnessFactor=.9-.27*max(max(s4.x,s4.y),max(s4.z,s4.w))*(.55+.9*sk)+.1*pra+.07*zap-.06*skv+(fN.z-(FOTO==1?.93:.77))*.8;}
+      #else
+      roughnessFactor=.9+(fN.z-.8)*.5-.08*skv;
+      #endif
+      roughnessFactor=mix(clamp(roughnessFactor,.55,1.),.68,ciara);roughnessFactor=mix(min(1.,roughnessFactor+.15),roughnessFactor,nizke);
+      #endif
+      if(uDz>0.)roughnessFactor=mix(roughnessFactor*.62,.07,kal);
+      #endif`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      {float vz=length(vViewPosition),vy=(jas*.9+zr.r*.22)*.012*(1.-smoothstep(6.,26.,vz));
+      #ifdef SHADOWMAP_TYPE_PCF
+      #if FOTO>0
+      vy=0.;
+      #endif
+      #endif
+      vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);normal=normalize(abs(dt)*normal-sign(dt)*(dFdx(vy)*r1+dFdy(vy)*r2)+normal*1e-7);
+      #ifdef SHADOWMAP_TYPE_PCF
+      if(uDz>0.)normal=normalize(mix(normal,geometryNormal,.35+.65*kal)+(viewMatrix*vec4(rip.x,0.,rip.y,0.)).xyz);
+      #endif
+      }`).replace('#include <output_fragment>', `
       #ifdef SHADOWMAP_TYPE_PCF
       // Ultra: suchý asfalt sa leskne len pri pohľade zboku, rozmazane; v noci sa v ňom tiahnu svetlá lámp
       {vec3 P=svetP(),I=P-cameraPosition;float dl=length(I);I/=dl;float nv=max(.001,-I.y),F=pow(1.-nv,7.)*(1.-smoothstep(120.,260.,dl));vec3 nw=(vec4(normal,0.)*viewMatrix).xyz,n2=normalize(vec3(nw.x*.3,1.,nw.z*.3));
-      if(F>.03&&nw.y>.7){vec4 o=obraz(P+vec3(0.,.04,0.),reflect(I,n2),.35,4.6);outgoingLight=mix(outgoingLight,o.rgb,o.a*F*.34*(1.35-roughnessFactor));}
-      for(int i=0;i<6;i++){if(uLa[i].w<=0.)continue;vec3 L=uLa[i].xyz-P;float d2=dot(L,L);if(d2>2500.)continue;L*=inversesqrt(d2);vec3 h=normalize(L-I);float nh=max(0.,dot(n2,h)),a2=.03,k=nh*nh*(a2-1.)+1.,fr=.04+.96*pow(1.-max(0.,dot(L,h)),5.);outgoingLight+=vec3(1.,.7,.38)*uLa[i].w*46./(d2+6.)*min(a2/(3.14*k*k)*fr*min(1./(4.*nv),3.)*max(0.,L.y),2.5)*(1.6-roughnessFactor);}}
+      if(uDz>0.){if(nw.y>.7){
+        // mokrá cesta: odraz je rozmazaný a do diaľky natiahnutý, v mláke ostrý
+        float z1=fract(52.9829189*fract(dot(gl_FragCoord.xy+uSn,vec2(.06711056,.00583715)))),z2=fract(z1*61.7);vec3 g=normalize(vec3(rip.x*.5,1.,rip.y*.5)),R=reflect(I,normalize(g+vec3(z1-.5,0.,z2-.5)*mix(.055,.01,kal)));R.y=max(R.y,.012);
+        float W=(.02+.98*pow(1.-nv,5.))*mix(.72,1.,kal)*(1.-.4*ciara)*(1.-smoothstep(150.,260.,dl))*mix(1.,mix(.34,.75,kal),uNoc),lo=clamp(log2(dl*.12),0.,6.),
+        // zrno asfaltu a mokré fľaky roztrhajú pásy svetla
+        tr=mix(.1+.9*smoothstep(.4,.62,textureLod(nT,vSv*.7,lo).r*.5+textureLod(nT,vSv.yx*3.1,lo).r*.5),1.,kal*.8);if(W>.022){vec4 o=obraz(P+vec3(0.,.04,0.),R,.35,mix(4.2,.8,kal));outgoingLight+=o.a*(o.rgb*W-reflectedLight.indirectSpecular);}
+        for(int i=0;i<6;i++)if(uLa[i].w>0.)outgoingLight+=vec3(1.,.7,.38)*uLa[i].w*46.*tr*mokro(uLa[i].xyz-P,I,g,nv,kal);
+        for(int i=0;i<8;i++)if(uSv[i].w>0.)outgoingLight+=uSc[i]*uSv[i].w*9.*tr*mokro(uSv[i].xyz-P,I,g,nv,kal);}
+      }else{
+      if(F>.03&&nw.y>.7){vec4 o=obraz(P+vec3(0.,.04,0.),reflect(I,n2),.35,4.6);outgoingLight=mix(outgoingLight,o.rgb,o.a*F*.34*mix(.35,1.,nizke)*(1.35-roughnessFactor));}
+      for(int i=0;i<6;i++){if(uLa[i].w<=0.)continue;vec3 L=uLa[i].xyz-P;float d2=dot(L,L);if(d2>2500.)continue;L*=inversesqrt(d2);vec3 h=normalize(L-I);float nh=max(0.,dot(n2,h)),a2=.03,k=nh*nh*(a2-1.)+1.,fr=.04+.96*pow(1.-max(0.,dot(L,h)),5.);outgoingLight+=vec3(1.,.7,.38)*uLa[i].w*46./(d2+6.)*min(a2/(3.14*k*k)*fr*min(1./(4.*nv),3.)*max(0.,L.y),2.5)*(1.6-roughnessFactor);}}}
       #endif
       #include <output_fragment>`);
   }; return m;
@@ -402,15 +459,37 @@ function povrch(m, cesta) {
 // Odraz stromov, brehov a mostov sa hľadá v zmenšenom obraze z minulej snímky (dopĺňa ho hra.js), inak sa odráža obloha.
 // Plynulé striedanie podrobností: každý bod obrazu má svoj prah, dva tvary sa v ňom presne dopĺňajú
 const SUMOK = '\n#ifndef SN\n#define SN\nuniform float uSn;\n#endif\nfloat sumok(){return fract(52.9829189*fract(dot(gl_FragCoord.xy+uSn,vec2(.06711056,.00583715))));}';
+// Večer v Ultra (uVe): steblá a listy stoja, preto chytia nízke slnko zboku aj na svahu, ktorý je k nemu odvrátený, a viac svetla z oblohy.
+// n = normála, k = sila slnka, o = svetlo z oblohy (jeho farba sa tlmí, aby tieň ostal zelený), f = slnko rozptýlené medzi listami aj v tieni
+// Ultra: zem pod trávou má farbu trávy (rovnaký výpočet ako steblá v ultra.js), pri okraji cesty prechádza do drobného štrku. uTm = vzdialenosť od ciest z mapy trávy
+const POD = `{vec2 w=vG.xz;vec4 tm=texture2D(uTm,w/336.);float gd=tm.r*4.-2.,gv=smoothstep(165.,70.,distance(w,cameraPosition.xz)),sn=texture2D(uDe,w*.23).b-.5+(texture2D(uDe,w*.061).b-.5)*1.1;
+vec3 zf=sampledDiffuseColor.rgb;zf=mix(vec3(.082,.125,.03),zf,smoothstep(.1,.45,1.-zf.b/max(zf.g,1e-3)));   // sivá cesta z hrubej mapy nesmie zosivieť trávu
+vec3 tr=mix(vec3(.135,.2,.038),zf*vec3(1.25,1.3,1.05)*.8,.42)*(.84+.28*sin(w.x*.13+sin(w.y*.11)*2.)*sin(w.y*.17));gv*=1.-smoothstep(.15,.5,tm.g*tm.b);tr*=vec3(.86,.96,.9)+sin(w.x*.021+sin(w.y*.017)*2.)*sin(w.y*.019+1.)*vec3(.16,.09,.06);tr*=mix(.56,1.,smoothstep(12.,55.,distance(w,cameraPosition.xz)));tr.r*=1.+.2*sin(w.x*.05-w.y*.07)+tm.g*.08;tr*=(.7+.6*texture2D(uDe,w*1.7).b)*mix(vec3(1.),fotoK,.6);
+diffuseColor.rgb=mix(diffuseColor.rgb,tr,gv*.88*smoothstep(-.1,.5,gd+sn*.5));
+diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.15,.138,.118),vec3(.4,.375,.33),smoothstep(.36,.68,texture2D(uDe,w*4.3).b)),gv*.8*smoothstep(-1.,-.7,gd)*smoothstep(.5,-.1,gd+sn*1.1));
+#if FOTO==3
+diffuseColor.rgb=mix(diffuseColor.rgb,fotoK*vec3(.242,.2035,.161)*mix(.95,.4,zMo),zKs);
+#endif
+}`;
+const VECER = `
+#define VECER(n,k,o,f) if(uVe>0.){vec3 sc=directionalLights[0].color,al=max(diffuseColor.rgb,vec3(1e-4)),oi=reflectedLight.indirectDiffuse/al;float wv=smoothstep(-.45,.3,dot(n,directionalLights[0].direction));\
+reflectedLight.directDiffuse=mix(reflectedLight.directDiffuse,max(reflectedLight.directDiffuse,al*directLight.color*k*(.25+.75*wv)),uVe);\
+reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,al*(mix(oi,dot(oi,vec3(.3,.5,.2))*vec3(1.04,1.03,.8),.72)*o+sc*f*(.6+.4*wv)),uVe);}
+`;
 // Ultra: listy presvitajú, keď je slnko za nimi
 const PRESVIT = `
 #ifndef PRES
 #define PRES 1.
 #endif
 #if NUM_DIR_LIGHTS > 0
+#ifdef SHADOWMAP_TYPE_PCF
+diffuseColor.rgb=mix(diffuseColor.rgb,sqrt(diffuseColor.rgb)*.27,.55*uVe);   // tmavé vnútro koruny večer nesčernie
+VECER(normal,.17,3.7,.06)
+#endif
 {vec3 sl=directionalLights[0].direction;float ps=max(0.,dot(-normalize(vViewPosition),sl));reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.1,1.12,.5)*mix(directionalLights[0].color,directLight.color,.7)*(.02+.15*max(0.,-dot(normal,sl))+.36*ps*ps*ps)*PRES*smoothstep(.6,2.5,directionalLights[0].color.r);}
 #endif
 `;
+const HLA = .25, OKR_R = 6;   // Ultra: hladina je o kúsok nižšie a pás vody siaha až k svahu, kde ju zastaví skutočná zem; ostatné kvality kreslia pôvodný pás
 const VODA = { t: { value: 0 }, on: { value: 0 }, px: { value: null }, pm: { value: new T.Matrix4() }, r0: { value: new T.Vector4() }, r1: { value: new T.Vector4() }, ka: { value: 0 } };
 let vlny; const VL = { value: null };
 function vlnky() {
@@ -421,18 +500,37 @@ const KAUST = 'float kau(vec2 p,float t){float a=texture2D(vT,p*.43+vec2(t*.03,t
 function hladina(m) {
   vlnky(); m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { vT: VL, vt: VODA.t, ka: VODA.ka, von: VODA.on, vpx: VODA.px, vpm: VODA.pm });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec3 vR;').replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(0.,1.,0.);').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;vR=vec3(uv,normal.x/max(normal.y,.5)*1000.);');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec3 vR;').replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(0.,1.,0.);').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;vR=vec3(uv,normal.x/max(normal.y,.5)*1000.);if(vR.z>10.){float w=vR.z-'+(OKR_R*2).toFixed(1)+';vR.x=(uv.x*vR.z-'+OKR_R.toFixed(1)+')/w;vR.z=w;\n#ifdef ULTRA\ntransformed.y-='+HLA+';vW.y-='+HLA+';\n#endif\n}');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vW;varying vec3 vR;uniform sampler2D vT,vpx;uniform float vt,von,ka;uniform mat4 vpm;${KAUST}`)
+      varying vec3 vW;varying vec3 vR;\n#ifdef ULTRA\nuniform sampler2D uTm;uniform mediump sampler2DArray uF3f;\n#endif\nuniform sampler2D vT,vpx;uniform float vt,von,ka;uniform mat4 vpm;${KAUST}`)
       .replace('#include <map_fragment>', `float vz=length(vViewPosition),breh=min(vR.x,1.-vR.x)*vR.z,ply=smoothstep(min(3.,vR.z*.3),0.,breh);
       vec2 pr=vec2(vR.x*vR.z,vR.y*8.);vec2 sk=(texture2D(vT,vW.xz*.27+vec2(vt*.03,-vt*.022)).rg+texture2D(vT,vW.zx*.093-vec2(vt*.013,vt*.009)).rg+texture2D(vT,pr*vec2(.41,.15)-vec2(0.,vt*.14)).rg*1.2-1.6)*mix(.17,.07,smoothstep(10.,160.,vz))*(1.-ply*.4);
       float dno=texture2D(vT,vW.xz*.37).b*.5+texture2D(vT,vW.zx*.9).b*.5;
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.115,.062)*(.55+dno*.9),ply*.85);\n#ifdef ULTRA\ndiffuseColor.rgb+=vec3(.15,.16,.11)*min(1.,ka*2.)*kau(vW.xz,vt)*ply*(.4+dno)*(1.-smoothstep(25.,60.,vz));\n#endif\n`)
+      #ifndef ULTRA
+      if(breh<0.)discard;
+      #else
+      // hl = hĺbka vody nad skutočným dnom (z mapy okolo auta, ďalej podľa tvaru koryta); zálivy a plytčiny ju menia, preto okraj nie je rovný
+      float hl=min(.71,(4.2+breh)*.27);{vec4 tm=texture2D(uTm,vW.xz/336.);float nA=smoothstep(.42,.62,texture2D(uDe,vW.xz*.019).b),nB=smoothstep(.42,.62,texture2D(uDe,vW.xz*.11).b);
+      if(breh<.5&&tm.a>.02&&distance(vW.xz,cameraPosition.xz)<158.)hl=tm.a*4.-3.1;hl-=(.32*nA+.13*nB)*(1.-.45*smoothstep(.45,.7,hl));if(vR.z<10.)hl=breh*.3-.12*nB;}
+      if(hl<0.)discard;
+      vec3 Iv=normalize(vW-cameraPosition);float sik=1./max(-Iv.y,.28);
+      
+      // dno z riečnych kameňov, posunuté lomom svetla; s hĺbkou tmavne do zelena
+      vec2 qd=(vW.xz+Iv.xz*sik*hl*.6+sk*hl*1.6)*.5;vec3 dn=texture(uF3f,vec3(qd,2.)).rgb;dn=dn*dn*4.*vec3(.242,.2035,.161)*mix(.42,.52,smoothstep(0.,.3,hl));
+      dn+=vec3(.15,.16,.11)*min(1.,ka*2.)*kau(vW.xz,vt)*smoothstep(.02,.2,hl)*(1.-smoothstep(25.,60.,vz));
+      ply=exp(-hl*(1.+sik*.7)*1.5);diffuseColor.rgb=mix(vec3(.021,.031,.017)*(.75+.5*dno),dn,exp(-hl*(1.+sik*.7)*vec3(1.35,1.2,2.)));
+      // pena len tam, kde rieka padá rýchlejšie
+      {vec3 gn=cross(dFdx(vW),dFdy(vW));float sp=smoothstep(.009,.026,length(gn.xz)/max(abs(gn.y),1e-7))*(1.-smoothstep(60.,130.,vz));if(sp>0.&&vR.z>10.){float pe=texture2D(uDe,pr*vec2(.31,.09)-vec2(0.,vt*.11)).b*.6+texture2D(uDe,pr.yx*vec2(.21,.53)-vec2(vt*.2,0.)).b*.4;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.64,.62),sp*.42*smoothstep(.55,.7,pe)*smoothstep(0.,.12,hl));}}
+      #endif
+      #ifndef ULTRA
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.115,.062)*(.55+dno*.9),ply*.85);
+      #endif
+      `)
       .replace('#include <normal_fragment_begin>', 'vec3 nW=normalize(vec3(sk.x,1.,sk.y));vec3 normal=normalize((viewMatrix*vec4(nW,0.)).xyz);vec3 geometryNormal=normal;float faceDirection=1.;')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.24,smoothstep(20.,220.,vz));')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.24,smoothstep(20.,220.,vz));\n#ifdef ULTRA\nroughnessFactor=mix(.42,roughnessFactor,smoothstep(0.,.07,hl));\n#endif\n')
       .replace('#include <output_fragment>', `\n#ifdef ULTRA\nif(von>0.){vec3 I=normalize(vW-cameraPosition),Q=reflect(I,normalize(vec3(sk.x*.45,1.,sk.y*.45)));Q.y=max(Q.y,.02);float F=.03+.97*pow(1.-max(0.,dot(-I,nW)),5.),st=.8;vec3 p=vW;vec4 hit=vec4(0.);
         for(int i=0;i<11;i++){p+=Q*st;vec4 c=vpm*vec4(p,1.);vec2 q=c.xy/c.w*.5+.5;if(c.w<=0.||q.x<0.||q.x>1.||q.y>1.||q.y<0.)break;vec4 o=textureLod(vpx,q,0.);float d=c.w-o.a;if(d>0.&&d<st*1.6+1.){vec2 e=smoothstep(vec2(0.),vec2(.08),q)*smoothstep(vec2(0.),vec2(.08),1.-q);hit=vec4(o.rgb,e.x*e.y);break;}st*=1.42;}
-        outgoingLight=mix(outgoingLight,hit.rgb,hit.a*F*von);}
+        outgoingLight=mix(outgoingLight,hit.rgb,hit.a*F*von*smoothstep(0.,.1,hl));}
       #endif
       #include <output_fragment>`);
   }; return m;
@@ -452,6 +550,14 @@ let ultraV = false; function ultra(u) { if (u === ultraV || !mats.water) return;
 function rieka(x, z) {
   let b = 1e9, L = null, k = 0; for (const w of lines) if (w.t === 1) for (let i = 0; i < w.x.length - 1; i++) { const ax = w.x[i], az = w.z[i], ex = w.x[i + 1] - ax, ez = w.z[i + 1] - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1))), d = Math.hypot(x - ax - ex * t, z - az - ez * t) - w.hw; if (d < b) { b = d; L = w; k = i } }
   if (L) { VODA.r0.value.set(L.x[k], L.y[k], L.z[k], L.hw); VODA.r1.value.set(L.x[k + 1], L.y[k + 1], L.z[k + 1], L.hw) } return b;
+}
+// Breh rieky pri bode: d = vzdialenosť od okraja koryta, y = výška hladiny v Ultra; ďaleko od rieky null
+let brH = null; const brV = { d: 0, y: 0 };
+function breh(x, z) {
+  if (!brH) { brH = new Map(); for (const w of lines) if (w.t === 1 && w.x[0] === w.x[0]) for (let i = 0; i < w.x.length - 1; i++) { const m = w.hw + 18; for (let a = Math.floor((Math.min(w.x[i], w.x[i + 1]) - m) / 32); a <= (Math.max(w.x[i], w.x[i + 1]) + m) / 32; a++) for (let b = Math.floor((Math.min(w.z[i], w.z[i + 1]) - m) / 32); b <= (Math.max(w.z[i], w.z[i + 1]) + m) / 32; b++) { const k = a * 65536 + b; let q = brH.get(k); if (!q) brH.set(k, q = []); q.push(w, i) } } }
+  const q = brH.get(Math.floor(x / 32) * 65536 + Math.floor(z / 32)); if (!q) return null; let b = 16;
+  for (let k = 0; k < q.length; k += 2) { const w = q[k], i = q[k + 1], ax = w.x[i], az = w.z[i], ex = w.x[i + 1] - ax, ez = w.z[i + 1] - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1))), d = Math.hypot(x - ax - ex * t, z - az - ez * t) - w.hw; if (d < b) { b = d; brV.y = w.y[i] + (w.y[i + 1] - w.y[i]) * t + .06 - HLA } }
+  if (b >= 16) return null; brV.d = b; return brV;
 }
 function makeMats() {
   const road = (base, f) => tex(512, 1024, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); grain(g, w, h, .13, 120000, .9); grain(g, w, h, .035, 500, 26); for (const x of [.17, .3, .7, .83]) { const q = g.createLinearGradient(w * (x - .06), 0, w * (x + .06), 0); q.addColorStop(0, '#0000'); q.addColorStop(.5, 'rgba(0,0,0,.12)'); q.addColorStop(1, '#0000'); g.fillStyle = q; g.fillRect(w * (x - .06), 0, w * .12, h) } f?.(g, w, h) });
@@ -507,7 +613,7 @@ vBl=smoothstep(uBl.x,uBl.y,d);if(BL==1&&vBl<=0.||BL==2&&vBl>=1.)transformed=vec3
 #endif
 #if defined(ULTRA) && defined(USE_INSTANCING)
 {vec2 q=instanceMatrix[3].xz;float h=clamp(position.y*.2,0.,1.6);h*=h;transformed.x+=(sin(vt*1.1+q.x*.3+q.y*.2)*.07+sin(vt*2.7+position.z*1.7+q.x)*.03)*h;transformed.z+=(sin(vt*.9+q.y*.3)*.05+sin(vt*3.1+position.x*1.9+q.y)*.03)*h;}
-#endif`); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#ifdef ULTRA\n' + PRESVIT + '\n#endif\n'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n#ifdef LOD\nvarying vec2 vLd;\n#ifdef BL\nvarying float vBl;\n#endif\n' + SUMOK + '\n#endif').replace('#include <map_fragment>', '#ifdef LOD\n{float n=sumok();if(LOD==1?n<vLd.x:n>=vLd.x||n<vLd.y)discard;\n#ifdef BL\nif(BL==1&&n>=vBl||BL==2&&n<vBl)discard;\n#endif\n}\n#endif\n#include <map_fragment>\ndiffuseColor.rgb/=max(diffuseColor.a,.3);vec2 tq=vUv*vec2(2048.,\n#ifdef BL\n2048.\n#else\n1024.\n#endif\n);float ml=max(0.,.5*log2(max(dot(dFdx(tq),dFdx(tq)),dot(dFdy(tq),dFdy(tq)))));diffuseColor.a*=1.+ml*\n#ifdef BL\n.12\n#else\n.3\n#endif\n;').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 geometryNormal=normal;float faceDirection=1.;').replace('vec3 totalSpecular = reflectedLight.directSpecular + reflectedLight.indirectSpecular;', 'vec3 totalSpecular = reflectedLight.directSpecular * .12 + reflectedLight.indirectSpecular * .3;') };
+#endif`); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#ifdef ULTRA\n' + PRESVIT + '\n#endif\n'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n#ifdef LOD\nvarying vec2 vLd;\n#ifdef BL\nvarying float vBl;\n#endif\n' + SUMOK + VECER + '\n#endif').replace('#include <map_fragment>', '#ifdef LOD\n{float n=sumok();if(LOD==1?n<vLd.x:n>=vLd.x||n<vLd.y)discard;\n#ifdef BL\nif(BL==1&&n>=vBl||BL==2&&n<vBl)discard;\n#endif\n}\n#endif\n#ifdef BL\n{vec4 q=texture2D(map,vUv,-1.4);q.rgb/=max(q.a,.3);diffuseColor*=q;}\n#else\n#include <map_fragment>\ndiffuseColor.rgb/=max(diffuseColor.a,.3);\n#endif\nvec2 tq=vUv*vec2(2048.,\n#ifdef BL\n2048.\n#else\n1024.\n#endif\n);float ml=max(0.,.5*log2(max(dot(dFdx(tq),dFdx(tq)),dot(dFdy(tq),dFdy(tq)))));\n#ifdef BL\n// v diaľke sa drobné listy zlejú: hranica je zrnitá, aby koruna ostala riedka a nerobila veľké fľaky\ndiffuseColor.a+=.45-mix(.42,.1+.62*sumok(),clamp(ml*.7-.6,0.,1.));\n#else\ndiffuseColor.a*=1.+ml*.3;\n#endif\n').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 geometryNormal=normal;float faceDirection=gl_FrontFacing?1.:-1.;').replace('vec3 totalSpecular = reflectedLight.directSpecular + reflectedLight.indirectSpecular;', 'vec3 totalSpecular = reflectedLight.directSpecular * .12 + reflectedLight.indirectSpecular * .3;') };
   mats.prop = S({ vertexColors: true, roughness: .7 });
   mats.lamp = new T.MeshBasicMaterial({ color: '#d8d8d0' });
   mats.pool = new T.MeshBasicMaterial({ vertexColors: true, blending: T.AdditiveBlending, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
@@ -559,7 +665,8 @@ function makeGeo() {
   geo.bulb = box(.6, .05, .2).translate(1.7, 7.48, 0);
   // ploty: drevený, múrik s mrežou, živý plot
   // 3 pletivo, 4 mreža, 5 múr, 6 podmurovka
-  const fen = (f, m) => { const P = [], n = 2.5; f(P, n); return merge(P) }; geo.fence = [
+  const fen = (f, m) => { const P = [], n = 2.5; f(P, n); (geo.plotP ||= []).push(P); return merge(P) }; geo.fence = [   // plotP = diely plotov pre Ultra (bez živého plotu)
+   
     fen(P => { for (let i = 0; i < 9; i++) P.push([box(.17, .95 + (i % 2) * .07, .035), '#ffffff', at(-1.12 + i * .28, .62, 0)]); P.push([box(2.5, .07, .05), '#c9c9c9', at(0, .34, -.03)], [box(2.5, .07, .05), '#c9c9c9', at(0, .86, -.03)], [box(.11, 1.25, .11), '#b5b5b5', at(-1.25, .55, 0)]) }),
     fen(P => { P.push([box(2.5, .6, .2), '#ffffff', at(0, .1, 0)], [box(2.5, .06, .26), '#a9a9a9', at(0, .42, 0)], [box(.26, 1.5, .26), '#ffffff', at(-1.25, .55, 0)], [box(2.3, .04, .04), '#3a3f45', at(0, 1.16, 0)]); for (let i = 0; i < 8; i++) P.push([box(.03, .74, .03), '#3a3f45', at(-1.0 + i * .28, .8, 0)]) }),
     merge([[jag(new T.BoxGeometry(2.6, 1.3, .7, 8, 4, 3), .17, 3), shade('#1f3318', '#6f8f45', -.2, 1.25), at(0, .55, 0)]]),
@@ -597,7 +704,7 @@ function terrain() {
   m.onBeforeCompile = s => {
     s.uniforms.dT = { value: det }; s.uniforms.gT = { value: blades };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvN=normal.y;vG=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vN;uniform sampler2D dT,gT;\n#ifdef SHADOWMAP_TYPE_PCF\nuniform sampler2D uLes;\n#endif').replace('#include <map_fragment>', '#include <map_fragment>\nfloat dd=texture2D(dT,vG.xz*.31).r*.3+texture2D(dT,vG.xz*.043).r*.4+texture2D(dT,vG.xz*.0061).r*.3;diffuseColor.rgb*=vec3(.45,.5,.5)+dd*vec3(1.1,1.,.95);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.112,.142,.055)*(.45+dd*1.1),.85*smoothstep(.988,.945,vN));float gg=texture2D(gT,vG.xz*.43).r*.62+texture2D(gT,vG.zx*.117+.3).r*.38;diffuseColor.rgb*=mix(vec3(.3,.34,.27),vec3(1.6,1.56,1.5),gg);\n#ifdef SHADOWMAP_TYPE_PCF\n{float le=smoothstep(.25,.8,texture2D(uLes,vUv).r);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.34,.32,.25),le);float w1=texture2D(uDe,vG.xz*.00083).a*.6+texture2D(uDe,vG.zx*.0067).a*.4,w2=texture2D(uDe,vG.xz*.047).b;diffuseColor.rgb*=mix(vec3(.78,.86,.8),vec3(1.24,1.12,1.02),smoothstep(.3,.7,w1))*(.72+.56*w2);}\n#endif\n');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vN;uniform sampler2D dT,gT;\n#ifdef SHADOWMAP_TYPE_PCF\nuniform sampler2D uLes,uTm;\n' + VECER + '\n#endif').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if defined(SHADOWMAP_TYPE_PCF) && NUM_DIR_LIGHTS > 0\nVECER(normal,.12,1.6,.012)\n#endif\n').replace('#include <map_fragment>', '#include <map_fragment>\n\n#ifdef SHADOWMAP_TYPE_PCF\nvec3 fotoK=diffuseColor.rgb/max(sampledDiffuseColor.rgb,vec3(1e-3));\n#endif\nfloat dd=texture2D(dT,vG.xz*.31).r*.3+texture2D(dT,vG.xz*.043).r*.4+texture2D(dT,vG.xz*.0061).r*.3;diffuseColor.rgb*=vec3(.45,.5,.5)+dd*vec3(1.1,1.,.95);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.112,.142,.055)*(.45+dd*1.1),.85*smoothstep(.988,.945,vN));float gg=texture2D(gT,vG.xz*.43).r*.62+texture2D(gT,vG.zx*.117+.3).r*.38;\n#ifdef SHADOWMAP_TYPE_PCF\n#if FOTO>0\ngg=mix(gg,.43,.75);\n#endif\n#endif\ndiffuseColor.rgb*=mix(vec3(.3,.34,.27),vec3(1.6,1.56,1.5),gg);\n#ifdef SHADOWMAP_TYPE_PCF\n{float le=smoothstep(.25,.8,texture2D(uLes,vUv).r);\n#if FOTO==3\n// lesná zem z fotky: vetvičky, staré listy, trochu machu\ndiffuseColor.rgb=mix(diffuseColor.rgb,fotoK*mix(vec3(.105,.077,.043),vec3(.085,.09,.034),smoothstep(.45,.62,texture2D(uDe,vG.xz*.037).b)),zLe);\n#else\ndiffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.34,.32,.25),le);\n#endif\nfloat w1=texture2D(uDe,vG.xz*.00083).a*.6+texture2D(uDe,vG.zx*.0067).a*.4,w2=texture2D(uDe,vG.xz*.047).b;diffuseColor.rgb*=mix(vec3(.78,.86,.8),vec3(1.24,1.12,1.02),smoothstep(.3,.7,w1))*(.72+.56*w2);}\n' + POD + '\n#endif\n');
   };
   const nx = new Float32Array(gw * gh * 3);
   for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const h = (a, b) => H1[Math.max(0, Math.min(gh - 1, b)) * gw + Math.max(0, Math.min(gw - 1, a))], x = (h(i - 1, j) - h(i + 1, j)) / (2 * cs), z = (h(i, j - 1) - h(i, j + 1)) / (2 * cs), l = Math.hypot(x, 1, z); nx.set([x / l, 1 / l, z / l], (j * gw + i) * 3) }
@@ -629,9 +736,11 @@ function fineUpdate(px, pz, ms) {
   const t = performance.now(); while (ft.length && (performance.now() - t < ms || ft[ft.length - 1][2] < 60)) { const [i, j] = ft.pop(), m = fineMesh(i, j); scene.add(m); fm.set(key(i, j), { i, j, m }); redo(i, j) } return ft.length;
 }
 // ---------- časti mapy (500 × 500 m) ----------
+// Údaje domu pre Ultra vo vrchole (aV): výška zeme, výška odkvapu, náhoda domu 0-1 (+1 starý dom); kov 10, drevo 20. Bez údajov nuly
+const DV = { v: null, m: 0 };
 class Buf {
   constructor() { this.p = []; this.n = []; this.u = []; this.c = [] }
-  v(x, y, z, n, u, v, c) { this.p.push(x, y, z); this.n.push(n[0], n[1], n[2]); this.u.push(u, v); if (c) this.c.push(c.r, c.g, c.b) }
+  v(x, y, z, n, u, v, c) { this.p.push(x, y, z); this.n.push(n[0], n[1], n[2]); this.u.push(u, v); if (c) this.c.push(c.r, c.g, c.b); const d = this.dv || DV.v; if (d) { if (!this.e) this.e = new Array(this.p.length - 3).fill(0); this.e.push(d[0], d[1], DV.m || d[2]) } else if (this.e) this.e.push(0, 0, 0) }
   tri(a, b, c, n, ua, ub, uc, k) {      // otočí trojuholník tak, aby pozeral v smere n
     const x1 = b[0] - a[0], y1 = b[1] - a[1], z1 = b[2] - a[2], x2 = c[0] - a[0], y2 = c[1] - a[1], z2 = c[2] - a[2];
     if ((y1 * z2 - z1 * y2) * n[0] + (z1 * x2 - x1 * z2) * n[1] + (x1 * y2 - y1 * x2) * n[2] < 0) [b, c, ub, uc] = [c, b, uc, ub];
@@ -639,7 +748,7 @@ class Buf {
   }
   mesh(mat, ox, oz) {
     if (!this.p.length) return null; const g = new T.BufferGeometry(); for (let i = 0; i < this.p.length; i += 3) { this.p[i] -= ox; this.p[i + 2] -= oz }
-    g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(this.u, 2)); if (this.c.length) g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3));
+    g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(this.u, 2)); if (this.c.length) g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3)); if (this.e) g.setAttribute('aV', new T.Float32BufferAttribute(this.e, 3));
     const m = new T.Mesh(g, mat); m.position.set(ox, 0, oz); m.receiveShadow = true; return m;
   }
 }
@@ -932,11 +1041,11 @@ function wallDet(D, E, F, b, l, c, fl, y0, top, X, i, o0) {
   if (k === 10) { const yg = X.yg; obx(E, F, -.02, l + .02, top - .42, top - .2, 0, .16, WHT); obx(E, F, -.05, l + .05, top - .2, top, 0, .34, X.tr2); obx(E, F, 0, l, yg - .1, yg + .12, 0, .13, WHT); if (l > 5) for (const u of [.18, l - .18]) obx(E, F, u - .16, u + .16, yg, top - .4, 0, .07, WHT); return }
   if (k !== 0 || !c) return;
   const gar = X.gar && (X.re ? i === X.front && c > 1 : fl > 1 && cw > 2.7 && c > 2) ? (X.gar = 0, X.re || q() < .5 ? 0 : c - 1) : -1, bal = i === (X.re ? X.front : X.long) && X.bal && fl > 1 && c > (X.re ? 1 : 2) ? 1 + (q() * (c - 2) | 0) : -1;
-  if (X.band) for (let f = 1; f < fl; f++) obx(D, F, 0, l, y0 + H * f - .07, y0 + H * f + .06, 0, .06, X.tr); obx(D, F, .1, .2, y0 + .2, top, .03, .12, X.gt);
+  if (X.band) for (let f = 1; f < fl; f++) obx(D, F, 0, l, y0 + H * f - .07, y0 + H * f + .06, 0, .06, X.tr); DV.m = 10; obx(D, F, .1, .2, y0 + .2, top, .03, .12, X.gt); DV.m = 0;
   if (X.door && X.door.i === i) { const { m, hw, yd } = X.door; obx(D, F, m - hw - .1, m - hw, yd, yd + 2.2, 0, .1, X.tr); obx(D, F, m + hw, m + hw + .1, yd, yd + 2.2, 0, .1, X.tr); obx(D, F, m - hw - .1, m + hw + .1, yd + 2.1, yd + 2.2, 0, .1, X.tr); obx(D, F, m - .22, m + .22, yd + 1.25, yd + 1.85, 0, .095, GLS); obx(D, F, m - hw - .45, m + hw + .45, yd + 2.42, yd + 2.52, 0, 1.15, X.rf); for (const e of [-1, 1]) obx(D, F, m + e * (hw + .38) - .04, m + e * (hw + .38) + .04, yd - .3, yd + 2.42, 1, 1.08, X.tr); obx(D, F, m - hw - .35, m + hw + .35, yd - .7, yd - .02, 0, 1.1, SLAB); obx(D, F, m - hw - .35, m + hw + .35, yd - .7, yd - .2, 1.1, 1.45, SLAB) }
   for (let f = X.shop === i ? 1 : 0; f < fl; f++) for (let m = 0; m < c; m++) {
     const u = (m + .5) * cw, h = cw * .2, yt = y0 + H * (f + .74), yb = y0 + H * (f + .32);
-    if (f === 0 && m === gar) { const g = hAt(F.x + F.ux * u, F.z + F.uz * u) + .04, w2 = Math.min(1.25, cw * .37); obx(D, F, u - w2 - .1, u + w2 + .1, g, g + 2.32, 0, .06, X.tr); for (let e = 0; e < 4; e++) obx(D, F, u - w2, u + w2, g + .55 * e + .02, g + .55 * e + .53, 0, .09, X.gk); continue }
+    if (f === 0 && m === gar) { const g = hAt(F.x + F.ux * u, F.z + F.uz * u) + .04, w2 = Math.min(1.25, cw * .37); obx(D, F, u - w2 - .1, u + w2 + .1, g, g + 2.32, 0, .06, X.tr); DV.m = 10; for (let e = 0; e < 4; e++) obx(D, F, u - w2, u + w2, g + .55 * e + .02, g + .55 * e + .53, 0, .09, X.gk); DV.m = 0; continue }
     if (f === 1 && m === bal) { const y = y0 + H + .05, e = Math.min(cw * .82, 2.4), u0 = Math.max(.1, u - e), u1 = Math.min(l - .1, u + e), n = Math.ceil((u1 - u0) / .9); obx(D, F, u - h, u + h, y, yb + .03, 0, .035, WHT); obx(D, F, u - h + .1, u + h - .1, y + .14, yb - .02, 0, .04, GLS); obx(D, F, u0, u1, y - .18, y, 0, 1.25, SLAB); for (let j = 0; j <= n; j++) { const p = u0 + .04 + (u1 - u0 - .08) * j / n; obx(D, F, p - .035, p + .035, y, y + 1.02, 1.14, 1.21, X.bk) } for (const g of [.2, .46, .72, .98]) { obx(D, F, u0, u1, y + g - .08, y + g + .08, 1.16, 1.22, X.bk); for (const p of [u0, u1 - .06]) obx(D, F, p, p + .06, y + g - .08, y + g + .08, 0, 1.2, X.bk) } continue }
     if (X.sur) { obx(D, F, u - h - .13, u + h + .13, yt, yt + .13, 0, .045, X.tr); obx(D, F, u - h - .13, u - h - .01, yb, yt, 0, .045, X.tr); obx(D, F, u + h + .01, u + h + .13, yb, yt, 0, .045, X.tr) } else if (X.rol) obx(D, F, u - h - .02, u + h + .02, yt - .16, yt + .03, 0, .1, WHT);
     obx(D, F, u - h - .15, u + h + .15, yb - .1, yb - .03, 0, .17, SILL);
@@ -946,7 +1055,7 @@ function wallDet(D, E, F, b, l, c, fl, y0, top, X, i, o0) {
 // Sedlová strecha: žľaby, štítové dosky, strešné okná alebo vikier
 function roofDet(D, p, e, f, wd, ln, X, k, face) {
   const L = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], dn = (a, h) => [a[0], a[1] + h, a[2]];
-  for (const [a, b] of [[p[0], p[1]], [p[2], p[3]]]) nosnik(D, a, b, .075, X.gt); if (!X.pv) for (const [a, b] of [[p[1], e], [e, p[2]], [p[3], f], [f, p[0]]]) nosnik(D, dn(a, -.05), dn(b, -.05), .08, X.tr2); nosnik(D, dn(e, .03), dn(f, .03), .1, X.rf);
+  DV.m = 10; for (const [a, b] of [[p[0], p[1]], [p[2], p[3]]]) nosnik(D, a, b, .075, X.gt); DV.m = 0; if (!X.pv) for (const [a, b] of [[p[1], e], [e, p[2]], [p[3], f], [f, p[0]]]) nosnik(D, dn(a, -.05), dn(b, -.05), .08, X.tr2); nosnik(D, dn(e, .03), dn(f, .03), .1, X.rf);
   if (wd < 5.5 || ln < 6) return; const q = X.q;
   for (const [E0, E1, R0, R1] of [[p[0], p[1], f, e], [p[3], p[2], f, e]]) {
     const S = (t, s) => L(L(E0, E1, t), L(R0, R1, t), s), a = S(0, 0), b = S(1, 0), c = S(0, 1), x1 = b[0] - a[0], y1 = b[1] - a[1], z1 = b[2] - a[2], x2 = c[0] - a[0], y2 = c[1] - a[1], z2 = c[2] - a[2]; let N = [y1 * z2 - z1 * y2, z1 * x2 - x1 * z2, x1 * y2 - y1 * x2]; const nl = Math.hypot(...N) * (N[1] < 0 ? -1 : 1) || 1; N = N.map(v => v / nl); const v = X.vik != null ? X.vik : q();
@@ -957,7 +1066,8 @@ function roofDet(D, p, e, f, wd, ln, X, k, face) {
     } else if (v < .72) for (const t of ln > 9.5 ? [.3, .7] : [.5]) { const dt = .42 / ln, up = (s, o) => { const z = S(t + s[0] * dt * o, .42 + s[1] * .11 * o), h = o === 1 ? .07 : .085; return [z[0] + N[0] * h, z[1] + N[1] * h, z[2] + N[2] * h] }; for (const [o, K] of [[1, DRK], [.8, GLS]]) { const Q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(s => up(s, o)); D.tri(Q[0], Q[1], Q[2], N, U0, U0, U0, K); D.tri(Q[0], Q[2], Q[3], N, U0, U0, U0, K) } }
   }
 }
-function building(b, W, RF, r, cols, DT, DB, SG) {
+function building(b, ...a) { let lo = 1e9, hi = -1e9; for (let i = 0; i < b.x.length; i++) { const h = hAt(b.x[i], b.z[i]); lo = Math.min(lo, h); hi = Math.max(hi, h) } const h = Math.abs(Math.sin(b.x[0] * 12.9898 + b.z[0] * 78.233) * 43758.5453) % 1; DV.v = [lo, (lo + hi) / 2 + b.h, h * .98 + (h < .055 && !b.re && (b.k === 0 || b.k === 8 || b.k === 9) ? 1 : 0)]; try { dom(b, ...a) } finally { DV.v = null; DV.m = 0 } }
+function dom(b, W, RF, r, cols, DT, DB, SG) {
   if (b.sk || b.st) return; const n = b.x.length, k = b.k; let lo = 1e9, hi = -1e9, cx = 0, cz = 0;
   for (let i = 0; i < n; i++) { const h = hAt(b.x[i], b.z[i]); lo = Math.min(lo, h); hi = Math.max(hi, h); cx += b.x[i] / n; cz += b.z[i] / n }
   for (const f of M.fuel) { const S = STN[f[0]]; if (!S || Math.abs(f[1] - cx) + Math.abs(f[2] - cz) > 95) continue; const dx = cx - f[1], dz = cz - f[2], c = Math.cos(S.ry), s = Math.sin(S.ry), X = dx * c - dz * s, Z = dx * s + dz * c, ds = q => q && X > q[0] && X < q[1] && Z > q[2] && Z < q[3]; if (ds(S.hide) || ds(S.hide2)) return }
@@ -982,6 +1092,7 @@ function building(b, W, RF, r, cols, DT, DB, SG) {
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n, dx = b.x[j] - b.x[i], dz = b.z[j] - b.z[i], l = Math.hypot(dx, dz); if (l < .05) continue;
     const N = [dz / l, 0, -dx / l], c = l > 2.2 && !plain ? i === front && b.re && b.re.os && k === 0 ? Math.max(1, Math.ceil(l / 5.5), Math.min(b.re.os, Math.round(l / 1.9))) : Math.max(1, Math.round(l / cwid)) : 0, P = [b.x[i], b.z[i]], Q2 = [b.x[j], b.z[j]], o0 = du, at2 = t => [b.x[i] + dx * t, b.z[i] + dz * t];
+    if (b.s) DV.v[1] = Math.abs(N[0] * G.c + N[2] * G.s) > .7 === (!G.L[0] || G.L[0].u1 - G.L[0].u0 >= G.L[0].v1 - G.L[0].v0) ? top + 1e3 : top;   // štít nemá nad sebou odkvap
     let yb = y0; const shop = split && c && (k === 10 ? l > 4 : k === 4 ? i === front || l > sz * .5 && q() < .35 : i === front);
     if (k === 10 && c) { const g = y0 + gH, dv2 = i === front || shop && (N[0] * .3 + N[2]) > -.4 ? q() * 2 | 0 : 2 + (q() * 2 | 0); wall(W[5], P, Q2, y0, g, N, [du / 4, (du + c) / 4, dv2 / 4, (dv2 + 1) / 4], C); yb = g } else if (shop) { const g = Math.min(top - .5, y0 + gH), m = Math.max(1, Math.round(l / (k === 4 ? 3 : 2.6))); wall(W[3], P, Q2, y0, g, N, [du / 4, (du + m) / 4, dv / 4, (dv + 1) / 4], k === 4 ? WHT : C); yb = g }
     const f2 = yb === y0 ? fl : Math.max(1, fl - 1), top2 = b.s === 0 && !plain ? top + .35 : top;
@@ -991,10 +1102,10 @@ function building(b, W, RF, r, cols, DT, DB, SG) {
     else { wall(w, P, Q2, yb, top, N, [o0 / 4, (o0 + c) / 4, dv / 4, (dv + f2) / 4], C); if (top2 > top) wall(w, P, Q2, top, top2, N, SOL, C) }
     if ((k === 0 || k === 7) && c) { const of = (p, y, o) => [p[0] + N[0] * o, y, p[1] + N[2] * o], yk = y0 + .85, A = of(P, 0, .05), B2 = of(Q2, 0, .05); if (!shop) wall(w, [A[0], A[2]], [B2[0], B2[2]], y0, yk, N, SOL, base);
       if (k === 0 && !door && c > 1 && l > 5 && !shop && (!b.re || i === front || Math.hypot(b.x[(front + 1) % n] - b.x[front], b.z[(front + 1) % n] - b.z[front]) <= 5)) { door = 1; const cw = l / c, m = cw * (1 + (q() * (c - 1) | 0)), hw = Math.min(.5, cw * .26), H2 = at2(m / l), yd = Math.max(lo, hAt(H2[0], H2[1])) + .12, a = at2((m - hw) / l), e = at2((m + hw) / l); wall(w, [a[0] + N[0] * .08, a[1] + N[2] * .08], [e[0] + N[0] * .08, e[1] + N[2] * .08], yd, yd + 2.1, N, SOL, pk(DOOR)); if (X) X.door = { i, m, hw, yd } } }
-    if (k === 8 && i === (sz > 7.5 ? front : shortFront(b, front))) { const m = Math.max(1, Math.round(l / 3.1)), gk = pk(GAR); for (let e = 0; e < m; e++) { const a = at2((e + .12) / m), d = at2((e + .88) / m), g = hAt((a[0] + d[0]) / 2, (a[1] + d[1]) / 2) + .03; wall(w, [a[0] + N[0] * .05, a[1] + N[2] * .05], [d[0] + N[0] * .05, d[1] + N[2] * .05], g, Math.min(top - .2, g + 2.15), N, SOL, gk) } }
+    if (k === 8 && i === (sz > 7.5 ? front : shortFront(b, front))) { const m = Math.max(1, Math.round(l / 3.1)), gk = pk(GAR); for (let e = 0; e < m; e++) { const a = at2((e + .12) / m), d = at2((e + .88) / m), g = hAt((a[0] + d[0]) / 2, (a[1] + d[1]) / 2) + .03; wall(w, [a[0] + N[0] * .05, a[1] + N[2] * .05], [d[0] + N[0] * .05, d[1] + N[2] * .05], g, Math.min(top - .2, g + 2.15), N, SOL, gk, DV.m = 10) } DV.m = 0 }
     if (X) wallDet(DT, DB, { x: b.x[i], z: b.z[i], ux: dx / l, uz: dz / l, nx: N[0], nz: N[2] }, b, l, c, fl, y0, top, X, i, o0);
   }
-  strecha(b, G, W, RF, face, wall, { k, top, cx, cz, C, wood, rk, X, q, DT, DB, y0, lo, fl, det, SOL, KS });
+  DV.v[1] = top; strecha(b, G, W, RF, face, wall, { k, top, cx, cz, C, wood, rk, X, q, DT, DB, y0, lo, fl, det, SOL, KS });
   // nápisy na priečelí
   if (SG && typeof STAV !== 'undefined' && STAV.nazvy) STAV.nazvy();
   if (SG && b.nm) { const j = (front + 1) % n, dx = b.x[j] - b.x[front], dz = b.z[j] - b.z[front], l = Math.hypot(dx, dz), nx = dz / l, nz = -dx / l, m = b.nm.length; b.nm.forEach(([t, bg, fg], e) => { let h = k === 3 || k === 4 || k === 5 ? Math.min(1.3, .6 + l / 40) : .62, wd = Math.min(l / m * .86, h * (1.2 + t.length * .56)); h = Math.min(h, wd / (1.2 + t.length * .42)); const u = typeof STAV !== 'undefined' && STAV.miesto ? STAV.miesto(b, front, l * (e + .5) / m, wd, l) : l * (e + .5) / m; if (u < 0) return; const y = split || b.fr ? Math.min(top - h * .55, y0 + gH + h * .6 + .12) : fl === 1 ? top - h * .8 : top - (top - y0) / fl * .93; SG.push({ x: b.x[front] + dx / l * u + nx * .17, z: b.z[front] + dz / l * u + nz * .17, nx, nz, y, w: wd, h, t, bg, fg }) }) }
@@ -1027,9 +1138,9 @@ function strecha(b, G, W, RF, face, wall, S) {
     const p = [pt(a0 - o0, c0 - ov, ye), pt(a1 + o1, c0 - ov, ye), pt(a1 + o1, c1 + ov, ye), pt(a0 - o0, c1 + ov, ye)], f = pt(r0, cm, yr), g = pt(r1, cm, yr); covered += (u1 - u0) * (v1 - v0);
     if (pv) {      // polvalba: štít je hore zrezaný
       const t = .55, S = (e, a) => pt(a, e + (cm - e) * t, ye + (yr - ye) * t), s0 = S(c0 - ov, a0 - o0), s1 = S(c0 - ov, a1 + o1), s2 = S(c1 + ov, a1 + o1), s3 = S(c1 + ov, a0 - o0); face(p[0], p[1], s1); face(p[0], s1, g); face(p[0], g, f); face(p[0], f, s0); face(p[2], p[3], s3); face(p[2], s3, f); face(p[2], f, g); face(p[2], g, s2); face(s3, s0, f); face(s1, s2, g);
-      for (const [a, s] of [[a0, -1], [a1, 1]]) { const A = pt(a, c0, top - .02), B2 = pt(a, c1, top - .02), o = pt(a + s, c0, top), N = [o[0] - A[0], 0, o[2] - A[2]], y = top + rise * t - .1, C2 = pt(a, c1 + (cm - c1) * t, y), D2 = pt(a, c0 + (cm - c0) * t, y); w.tri(A, B2, C2, N, T0, T1, T2B, wood || C); w.tri(A, C2, D2, N, T0, T1, T2B, wood || C) }
+      for (const [a, s] of [[a0, -1], [a1, 1]]) { const A = pt(a, c0, top - .02), B2 = pt(a, c1, top - .02), o = pt(a + s, c0, top), N = [o[0] - A[0], 0, o[2] - A[2]], y = top + rise * t - .1, C2 = pt(a, c1 + (cm - c1) * t, y), D2 = pt(a, c0 + (cm - c0) * t, y); (DV.m = wood ? 20 : 0, w.tri(A, B2, C2, N, T0, T1, T2B, wood || C), DV.m = 0); (DV.m = wood ? 20 : 0, w.tri(A, C2, D2, N, T0, T1, T2B, wood || C), DV.m = 0) }
     } else { face(p[0], p[1], g); face(p[0], g, f); face(p[2], p[3], f); face(p[2], f, g); } if (pv); else if (hip) { if (!i1) face(p[1], p[2], g); if (!i0) face(p[3], p[0], f) }
-    else for (const [a, inn, s] of [[a0, i0, -1], [a1, i1, 1]]) { if (inn) continue; const A = pt(a, c0, top - .02), B2 = pt(a, c1, top - .02), t = pt(a, cm, yr - .1), o = pt(a + s, c0, top), nx = o[0] - A[0], nz = o[2] - A[2], uu = k === 0 && wd > 5 && !wood && fl < 3; if (uu && rise > 1.9) { const y1 = top + rise * .52, m2 = wd * .24, A1 = pt(a, cm - m2, y1), B1 = pt(a, cm + m2, y1), Z0 = pt(a, cm - m2, top - .02), Z1 = pt(a, cm + m2, top - .02), v = q() < .5 ? 0 : .5, N = [nx, 0, nz], cl = wd > 7 ? 2 : 1, d = q() * 3 | 0; w.tri(Z0, Z1, B1, N, [d / 4, v], [(d + cl) / 4, v], [(d + cl) / 4, v + .25], C); w.tri(Z0, B1, A1, N, [d / 4, v], [(d + cl) / 4, v + .25], [d / 4, v + .25], C); w.tri(A, Z0, A1, N, T0, T0, T0, C); w.tri(Z1, B2, B1, N, T0, T0, T0, C); w.tri(A1, B1, t, N, T0, T0, T0, C) } else w.tri(A, B2, t, [nx, 0, nz], T0, T1, T2B, wood || C); if (k === 3 && det && 0) continue }
+    else for (const [a, inn, s] of [[a0, i0, -1], [a1, i1, 1]]) { if (inn) continue; const A = pt(a, c0, top - .02), B2 = pt(a, c1, top - .02), t = pt(a, cm, yr - .1), o = pt(a + s, c0, top), nx = o[0] - A[0], nz = o[2] - A[2], uu = k === 0 && wd > 5 && !wood && fl < 3; if (uu && rise > 1.9) { const y1 = top + rise * .52, m2 = wd * .24, A1 = pt(a, cm - m2, y1), B1 = pt(a, cm + m2, y1), Z0 = pt(a, cm - m2, top - .02), Z1 = pt(a, cm + m2, top - .02), v = q() < .5 ? 0 : .5, N = [nx, 0, nz], cl = wd > 7 ? 2 : 1, d = q() * 3 | 0; w.tri(Z0, Z1, B1, N, [d / 4, v], [(d + cl) / 4, v], [(d + cl) / 4, v + .25], C); w.tri(Z0, B1, A1, N, [d / 4, v], [(d + cl) / 4, v + .25], [d / 4, v + .25], C); w.tri(A, Z0, A1, N, T0, T0, T0, C); w.tri(Z1, B2, B1, N, T0, T0, T0, C); w.tri(A1, B1, t, N, T0, T0, T0, C) } else (DV.m = wood ? 20 : 0, w.tri(A, B2, t, [nx, 0, nz], T0, T1, T2B, wood || C), DV.m = 0); if (k === 3 && det && 0) continue }
     if (DT && X && (k === 0 || k === 2 || k === 6 || k === 10) && !i0 && !i1) { if (hip) { for (const [a, c] of [[p[0], p[1]], [p[1], p[2]], [p[2], p[3]], [p[3], p[0]]]) nosnik(DT, a, c, .07, X.gt); nosnik(DT, [f[0], f[1] + .03, f[2]], [g[0], g[1] + .03, g[2]], .09, rk) } else roofDet(DT, p, g, f, wd, ln, X, C, face) }
     if (!e && (k === 0 || k === 10 || k === 2) && (b.re && b.re.kom != null ? b.re.kom > 0 : q() < .85)) { const t = r0 + (r1 - r0) * (.25 + q() * .5), c = cm + wd * .12, P2 = pt(t, c, 0), kk = q() < .5 ? b.re ? KOMIN : ROOF[0] : PALB[8]; prism(W[0], P2[0], P2[2], .27, top + rise * .4, yr + .85, kk); prism(W[0], P2[0], P2[2], .34, yr + .85, yr + .95, DRK) }
   });
@@ -1118,7 +1229,7 @@ function* okolie(I, J, ch, ox, oz, add, inst) {
     else for (let u = u0 + 4, e = 0; u < u1; u += 9, e++) for (let v = v0 + 4, f = 0; v < v1; v += 9, f++) { const p = W(u, v); if (!vnutri(X, Z, p[0], p[1]) || near(p[0], p[1]).d < 1.6 || !volno(p[0], p[1], 1.4)) continue; const a = -Math.atan2(s, c); ((e + f) % 3 === 0 ? lp : (e + f) % 3 === 1 ? bn : kv).push([p[0], p[1], a + (e % 2) * 1.57]) }
   }
   add(D.mesh(mats.prop, ox, oz), 1); add(B2.mesh(mats.bar, ox, oz)); add(PK.mesh(mats.park, ox, oz)); add(PV.mesh(mats.walk, ox, oz)); add(IH.mesh(mats.ihr, ox, oz)); yield;
-  if (hd.length) { const me = new T.InstancedMesh(geo.fence[2], mats.prop, hd.length); hd.forEach(([x, z, a, h], i) => { me.setMatrixAt(i, at(x - ox, hAt(x, z), z - oz, 1, h / 1.15, 1, a)); me.setColorAt(i, tmp.setHSL(.22, .15, .8)) }); me.position.set(ox, 0, oz); me.frustumCulled = false; add(me, 1) }
+  if (hd.length) { const me = new T.InstancedMesh(geo.fence[2], mats.prop, hd.length); hd.forEach(([x, z, a, h], i) => { me.setMatrixAt(i, at(x - ox, hAt(x, z), z - oz, 1, h / 1.15, 1, a)); me.setColorAt(i, tmp.setHSL(.22, .15, .8)) }); me.position.set(ox, 0, oz); me.frustumCulled = false; add(me, 1); (ch.kry ||= []).push({ s: me, t: 1 }) }
   inst(geo.hlamp, mats.prop, lp, 1); inst(geo.lavic, mats.prop, bn, 1); inst(geo.kvet, mats.prop, kv, 1);
   const st = o.c.filter(c => c[2] === 2 && near(c[0], c[1]).d > 1); inst(geo.pylon, mats.prop, st.map(c => [c[0], c[1], (c[0] * 7 | 0) % 6]), 1);
   const P = []; for (const [x, z, k, h] of o.c) if (k === 3) { // silá starej cementárne s vysokou murovanou nadstavbou
@@ -1199,7 +1310,7 @@ function elStlpy(w) {      // polohy stĺpov pozdĺž cesty, oproti lampám; po�
     const q = zaChodnik(px + ux * o, pz + uz * o, ux, uz, .4); if (!q || near(q[0], q[1]).d < .6 || onPad(q[0], q[1], 1) || onRail(q[0], q[1]) || typeof STAV !== 'undefined' && !STAV.volno(q[0], q[1])) continue; S.push({ d, i, x: q[0], z: q[1], y: hAt(q[0], q[1]), a: Math.atan2(-uz, ux), ux, uz }) } return S
 }
 function elektrina(L, ox, oz, add, inst) {
-  if (!elM) { elM = { dr: new T.LineBasicMaterial({ color: '#23262a', transparent: true, opacity: .8 }), zap: new T.MeshStandardMaterial({ color: '#25272a', roughness: 1, transparent: true, opacity: .34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }) }; geo.eStlp = merge([[new T.CylinderGeometry(.1, .16, 9.2, 7), '#6f6353', at(0, 4.3, 0)], [new T.BoxGeometry(1.7, .1, .12), '#5d5a55', at(0, 8.45, 0)], ...[-.75, 0, .75].map(x => [new T.CylinderGeometry(.045, .06, .2, 6), '#d9d6cc', at(x, 8.6, 0)]), [new T.BoxGeometry(.34, .46, .26), '#9ba0a2', at(.2, 3.2, 0)]]); geo.eBet = merge([[new T.CylinderGeometry(.11, .19, 9.2, 8), '#a9a69e', at(0, 4.3, 0)], [new T.BoxGeometry(1.7, .1, .12), '#74787a', at(0, 8.45, 0)], ...[-.75, 0, .75].map(x => [new T.CylinderGeometry(.045, .06, .2, 6), '#8a4a30', at(x, 8.6, 0)])]) }
+  if (!elM) { elM = { dr: mats.drot = new T.LineBasicMaterial({ color: '#23262a', transparent: true, opacity: .8 }), zap: new T.MeshStandardMaterial({ color: '#25272a', roughness: 1, transparent: true, opacity: .34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }) }; geo.eStlp = merge([[new T.CylinderGeometry(.1, .16, 9.2, 7), '#6f6353', at(0, 4.3, 0)], [new T.BoxGeometry(1.7, .1, .12), '#5d5a55', at(0, 8.45, 0)], ...[-.75, 0, .75].map(x => [new T.CylinderGeometry(.045, .06, .2, 6), '#d9d6cc', at(x, 8.6, 0)]), [new T.BoxGeometry(.34, .46, .26), '#9ba0a2', at(.2, 3.2, 0)]]); geo.eBet = merge([[new T.CylinderGeometry(.11, .19, 9.2, 8), '#a9a69e', at(0, 4.3, 0)], [new T.BoxGeometry(1.7, .1, .12), '#74787a', at(0, 8.45, 0)], ...[-.75, 0, .75].map(x => [new T.CylinderGeometry(.045, .06, .2, 6), '#8a4a30', at(x, 8.6, 0)])]); if (typeof UL !== 'undefined' && UL.on) UL.stlpy(1) }
   const D = [], B = [], V = [], Z = new Buf(), dr = (a, b, s) => { const n = 7, y = t => a[1] + (b[1] - a[1]) * t - 4 * s * t * (1 - t); for (let i = 0; i < n; i++) for (const t of [i / n, (i + 1) / n]) V.push(a[0] + (b[0] - a[0]) * t - ox, y(t), a[2] + (b[2] - a[2]) * t - oz) };
   for (const [wi, i] of L) { const w = ways[wi]; if (w.b > 3 || w.b < 0) continue; const S = elStlpy(w);
     for (let k = 0; k < S.length; k++) { const p = S[k]; if (p.i !== i) continue; (wi % 3 ? D : B).push([p.x, p.z, p.a]); const q = S[k + 1]; if (q && q.d - p.d < 75) { const l = Math.hypot(q.x - p.x, q.z - p.z); for (const o of [-.75, 0, .75]) dr([p.x + p.ux * o, p.y + 8.7, p.z + p.uz * o], [q.x + q.ux * o, q.y + 8.7, q.z + q.uz * o], .35 + l * .012) } }
@@ -1248,7 +1359,7 @@ function* build(I, J, ch) {
       if (++q % 40 === 0) yield;
     }
     for (const [pi, i] of s.p) { chodnik(b, pav[pi], i); if (++q % 120 === 0) yield }
-    for (const [li, i] of s.l) { const w = lines[li]; if (w.t) { const W = w.t === 1 ? w.hw * 2 : 2.4; ribbon(b.water, w, i, W, .06, 8, w.t === 1, 0, [W / 1000, 1, 0]) } else { ribbon(b.rail, w, i, 3.6, .24, 2.6, w.br); if (w.br) bridge(dk, b.con, b.scr, b.bar, w, i, false, ch.cols) } }
+    for (const [li, i] of s.l) { const w = lines[li]; if (w.t) { const W = w.t === 1 ? (w.hw + OKR_R) * 2 : 2.4; ribbon(b.water, w, i, W, .06, 8, w.t === 1, 0, [W / 1000, 1, 0]) } else { ribbon(b.rail, w, i, 3.6, .24, 2.6, w.br); if (w.br) bridge(dk, b.con, b.scr, b.bar, w, i, false, ch.cols) } }
     for (const k in b) { if (b[k].p.length) add(b[k].mesh(mats[k] || roadMat(k), ox, oz), k === 'con' || k === 'rib'); yield } add(dk.mesh(mats.prop, ox, oz), 1);
     const inst = (ge, m, L2, sh) => { if (!L2.length) return; const me = new T.InstancedMesh(ge, m, L2.length); L2.forEach(([x, z, a], i) => me.setMatrixAt(i, at(x - ox, hAt(x, z), z - oz, 1, 1, 1, a))); me.position.set(ox, 0, oz); me.frustumCulled = false; add(me, sh); return me };
     inst(geo.post, mats.prop, posts); inst(geo.lamp, mats.prop, lamps, 1); inst(geo.bulb, mats.lamp, lamps); yield; elektrina(s.r, ox, oz, add, inst);
@@ -1265,7 +1376,7 @@ function* build(I, J, ch) {
     // vjazdy do dvora: od kraja cesty cez bránu k domu
     if (typeof RTD !== 'undefined') for (const v of RTD.p) if (v.vj && !(v.t >= 0) && Math.floor(v.x / CH) === I && Math.floor(v.z / CH) === J) { pohlady(v.x, v.z); const h = near(v.x, v.z), w = h.w, i = h.i; if (!w || h.d > 4) continue; const l = w.l[i + 1] - w.l[i], ax = (w.x[i + 1] - w.x[i]) / l, az = (w.z[i + 1] - w.z[i]) / l; VJ.push([v.x - ax * 2.5 + v.dx * (w.w / 2 + 2), v.z - az * 2.5 + v.dz * (w.w / 2 + 2), ax, az, v]) }
     ch.vj = []; { const vb = {}; for (const [x, z, ax, az, v] of VJ) { const s = v.dx * -az + v.dz * ax > 0 ? 1 : -1, nx = -az * s, nz = ax * s, m = 1.35; let a = 0, e = 0; while (a > -6 && near(x + nx * a, z + nz * a).d > .1) a -= .4; if (a <= -6) continue; for (; e < 15; e += .5) { const X = x + nx * e, Z = z + nz * e; if (near(X, Z).d < 1 || ch.cols.some(o => X > o.x0 - .3 && X < o.x1 + .3 && Z > o.z0 - .3 && Z < o.z1 + .3)) break } if (e < 1) continue; ch.vj.push([x, z, nx, nz, a, e]); const b = vb[v.vj] || (vb[v.vj] = new Buf()), P = (d, u) => { const X = x + nx * d + ax * u, Z = z + nz * d + az * u; return [X, hAt(X, Z) + .07, Z] }, n = Math.ceil((e - a) / 1.2), U = u => v.vj === 'dlz' ? .5 + u / 7 : .5 + u / 5; for (let k = 0; k < n; k++) for (const [u0, u1] of [[-m, 0], [0, m]]) { const d0 = a + (e - a) * k / n, d1 = a + (e - a) * (k + 1) / n, V0 = d0 / 12, V1 = d1 / 12, A = P(d0, u0), B2 = P(d0, u1), C2 = P(d1, u1), D2 = P(d1, u0); b.tri(A, B2, C2, UP, [U(u0), V0], [U(u1), V0], [U(u1), V1]); b.tri(A, C2, D2, UP, [U(u0), V0], [U(u1), V1], [U(u0), V1]) } } for (const k in vb) if (vb[k].p.length) add(vb[k].mesh(mats[k], ox, oz)) } yield;
-    ch.fen = []; F.forEach((L2, k) => { if (!L2.length) return; const me = new T.InstancedMesh(geo.fence[k], mats.prop, L2.length); L2.forEach(([x, z, a, , ci, v], i) => { const zn = v && (v.t != null || v.k); me.setMatrixAt(i, at(x - ox, hAt(x, z), z - oz, 1, zn && v.h && k !== 6 ? v.h / [1.15, 1.3, 1.2, 1.2, 1.2, 1][k] : 1, 1, a)); me.setColorAt(i, k === 6 ? tmp.set('#b9b4aa') : zn && v.k && k !== 2 ? tmp.copy(zFotky(v.k, 1, .7)) : k > 2 ? tmp.set('#8d9094') : k === 2 ? tmp.setHSL(.2 + ci * .02, .2, .8) : k === 1 ? PLAS[ci * 2] : FCOL[ci]); ch.fen.push([x, z, me, i, a, 0]) }); me.position.set(ox, 0, oz); me.frustumCulled = false; me.receiveShadow = true; add(me, 1); (ch.near = ch.near || []).push(me) }); yield;
+    ch.fen = []; F.forEach((L2, k) => { if (!L2.length) return; const me = new T.InstancedMesh(geo.fence[k], mats.prop, L2.length); L2.forEach(([x, z, a, , ci, v], i) => { const zn = v && (v.t != null || v.k); me.setMatrixAt(i, at(x - ox, hAt(x, z), z - oz, 1, zn && v.h && k !== 6 ? v.h / [1.15, 1.3, 1.2, 1.2, 1.2, 1][k] : 1, 1, a)); me.setColorAt(i, k === 6 ? tmp.set('#b9b4aa') : zn && v.k && k !== 2 ? tmp.copy(zFotky(v.k, 1, .7)) : k > 2 ? tmp.set('#8d9094') : k === 2 ? tmp.setHSL(.2 + ci * .02, .2, .8) : k === 1 ? PLAS[ci * 2] : FCOL[ci]); ch.fen.push([x, z, me, i, a, 0]) }); me.position.set(ox, 0, oz); me.frustumCulled = false; me.receiveShadow = true; add(me, 1); (ch.near = ch.near || []).push(me); if (k === 2) (ch.kry ||= []).push({ s: me, t: 1 }); else (ch.plo ||= []).push({ s: me, k: k > 2 ? k - 1 : k }) }); yield;
   }
   // stromy
   const P = [[], [], []], st = 13.5, col = new T.Color();
@@ -1322,7 +1433,7 @@ function update(px, pz, cam, ms = 5) {
   if (update.k !== key(I, J) + VR) {
     update.k = key(I, J) + VR;
     for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const a = I + i, b = J + j, k = key(a, b); if (a < 0 || b < 0 || a * CH > M.wx || b * CH > M.wz || i * i + j * j > n * n + 1 || chunks.has(k)) continue; const c = { g: new T.Group(), cols: [], a, b, x: (a + .5) * CH, z: (b + .5) * CH }; c.it = build(a, b, c); chunks.set(k, c); scene.add(c.g); Q.push(c) }
-    for (const [k, c] of chunks) if (Math.hypot(c.x - px, c.z - pz) > VR + 1100) { scene.remove(c.g); if (c.nap) { c.nap.userData.tx.dispose(); c.nap.material.dispose() } c.g.traverse(o => { if (o.geometry && !Object.values(geo).includes(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose() }); chunks.delete(k); const q = Q.indexOf(c); if (q >= 0) Q.splice(q, 1) }
+    for (const [k, c] of chunks) if (Math.hypot(c.x - px, c.z - pz) > VR + 1100) { scene.remove(c.g); if (c.nap) { c.nap.userData.tx.dispose(); c.nap.material.dispose() } c.g.traverse(o => { if (o.geometry && !Object.values(geo).flat().includes(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose() }); chunks.delete(k); const q = Q.indexOf(c); if (q >= 0) Q.splice(q, 1) }
     Q.sort((a, b) => Math.hypot(b.x - px, b.z - pz) - Math.hypot(a.x - px, a.z - pz));
   }
   const left = fineUpdate(px, pz, ms * .6);
@@ -1371,8 +1482,9 @@ function makePads() {
     if (S.cist) cist.push({ x: f[1], z: f[2], c, s, q: S.cist }); S.pad.forEach(([x0, x1, z0, z1], k) => { const m = (x0 + x1) / 2, h = (x1 - x0) / 2, q = Math.min(h, (z1 - z0) / 2 - .1), a = W(m, z0 + q), b = W(m, z1 - q); pads.push({ x: f[1], z: f[2], c, s, x0, x1, z0, z1, main: !k, seg: { x0: a[0], z0: a[1], x1: b[0], z1: b[1], y0: ry(S.road, z0 + q), y1: ry(S.road, z1 - q), b0: 0, b1: 0, h: h + 1.5, r: h, p: k ? .5 : 3, pad: 1 } }) });
   }
 }
+const kry = []; // zeleň pri pumpách, ktorú Ultra nahradí kríkmi z listov: s = pôvodná sieť, t = 1 živý plot, 0 ker, L = miesta
 function station(f) {
-  const [name, x, z] = f, S = STN[name], W = f[5], g = new T.Group(), P = [], GL = [], CE = [], PL = new Map(), HP = Math.PI / 2, y = hAt(x, z), box = (a, b, c) => new T.BoxGeometry(a, b, c); g.position.set(x, y, z); g.rotation.y = S.ry; f[4] = g;
+  const [name, x, z] = f, S = STN[name], W = f[5], g = new T.Group(), ZP = [], ZM = [], P = [], GL = [], CE = [], PL = new Map(), HP = Math.PI / 2, y = hAt(x, z), box = (a, b, c) => new T.BoxGeometry(a, b, c); g.position.set(x, y, z); g.rotation.y = S.ry; f[4] = g;
   const B2 = (x0, x1, y0, y1, z0, z1, c, L2 = P) => L2.push([box(x1 - x0, y1 - y0, z1 - z0), c, at((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)]), glass = (...a) => B2(...a, '#ffffff', GL), zem = (X, Z) => { const [a, b] = W(X, Z); return hAt(a, b) - y };
   const cyl = (a, b, r, c, n = 8, L2 = P) => { const d = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(); L2.push([new T.CylinderGeometry(r, r, l, n), c, new T.Matrix4().compose(new T.Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()), new T.Vector3(1, 1, 1))]) }, hose = (p, r, c) => P.push([new T.TubeGeometry(new T.CatmullRomCurve3(p.map(v => new T.Vector3(...v))), 11, r, 5), c]);
   // mnohouholník s rovnou strechou; o = presah von
@@ -1450,7 +1562,7 @@ function station(f) {
     { const b = zem(5.8, 11); cyl([5.8, b, 11], [5.8, b + 2.7, 11], .03, '#d9dadb'); P.push([new T.ConeGeometry(.22, 1.9, 8), '#c8202a', at(5.8, b + 1.9, 11)]); for (const X of [5, 6.6]) B2(X - .2, X + .2, b + .42, b + .47, 10.2, 11.9, '#7f5b39'); B2(5.4, 6.2, b + .74, b + .79, 10.2, 11.9, '#8a6440'); for (const Z of [10.45, 11.65]) B2(5.1, 6.5, b, b + .72, Z - .04, Z + .04, '#6b4c2f') }
     znak('park', 6.4, 7, -HP, 2.1); znak('park', 6.4, 16, -HP, 2.1); znak('zakaz', -16.5, -12.9, Math.PI, 2.2, .75); znak('smer', -16.5, 12.8, 0, 1.55, .6); lampa(5.6, 21, 7.5, -HP);
     // guľaté kríky v páse pri ceste
-    { const K2 = new T.InstancedMesh(geo.ker, mats.leaf, 15), c = new T.Color(); for (let k = 0; k < 15; k++) { const Z = -12 + k * 1.72, s = .235 + (k * 7 % 5) * .008; K2.setMatrixAt(k, at(-16.5 + (k % 3 - 1) * .06, zem(-16.5, Z) - s * 2.15, Z, s, s * (1 + (k % 4) * .03), s, k * 1.9)); K2.setColorAt(k, c.setHSL(.25, .16, .56 + (k % 3) * .05)) } K2.castShadow = K2.receiveShadow = true; K2.frustumCulled = false; g.add(K2) }
+    { const K2 = new T.InstancedMesh(geo.ker, mats.leaf, 15), c = new T.Color(); for (let k = 0; k < 15; k++) { const Z = -12 + k * 1.72, s = .235 + (k * 7 % 5) * .008; K2.setMatrixAt(k, at(-16.5 + (k % 3 - 1) * .06, zem(-16.5, Z) - s * 2.15, Z, s, s * (1 + (k % 4) * .03), s, k * 1.9)); K2.setColorAt(k, c.setHSL(.25, .16, .56 + (k % 3) * .05)) } K2.castShadow = K2.receiveShadow = true; K2.frustumCulled = false; g.add(K2); kry.push({ s: K2, t: 0, L: Array.from({ length: 15 }, (_, k) => { const Z = -12 + k * 1.72; return at(-16.5 + (k % 3 - 1) * .06, zem(-16.5, Z) - .12, Z, .54 + (k * 7 % 5) * .02, .68, .54, k * 1.9) }) }) }
     // susedný sklad: palety s dlažbou, múrik a plot
     for (let i = 0; i < 9; i++) for (let j = 0; j < 3; j++) { const X = -9 + i * 2.7, Z = -33 - j * 3.1, b = zem(X, Z), h = .8 + (i * 5 + j * 3) % 3 * .75; B2(X - .6, X + .6, b, b + h, Z - .55, Z + .55, ['#9da19f', '#8b908d', '#aaa79d', '#7f8a90'][(i + j) % 4]); B2(X - .62, X + .62, b + h, b + h + .03, Z - .57, Z + .57, '#c9ccc8') } for (let k = 0; k < 14; k++) { const X = -14 + k * 2.2, b = zem(X, -29.4); B2(X - 1.1, X + 1.1, b - .3, b + .55, -29.5, -29.3, '#8f8d86'); cyl([X, b, -29.4], [X, b + 1.9, -29.4], .025, '#3c5a46', 5); for (const h of [.9, 1.3, 1.85]) B2(X - 1.1, X + 1.1, b + h, b + h + .015, -29.41, -29.39, '#4c6a56') }
   } else if (name === 'Shell') {
@@ -1466,7 +1578,7 @@ function station(f) {
     const sh = rect(-9, 3, -21.8, -9.4); solid(sh); poly(sh, -.8, .3, '#7d7a74', .03); poly(sh, .3, 3.7, '#eceae4'); poly(sh, 3.7, 3.95, '#f7f6f2', .12); B2(-9.02, 3.02, 3.15, 3.45, -9.42, -9.34, YE); B2(-9.02, 3.02, 3.45, 3.7, -9.42, -9.34, RE); B2(-8.8, -5.2, .3, 1.05, -9.41, -9.33, '#a2683a'); okno(['z', -9.4, 1], -8.7, -5.3, 1.1, 2.75, 3, '#3a3d40'); okno(['z', -9.4, 1], -4.6, -2.4, .1, 2.75, 2, '#3a3d40'); okno(['z', -9.4, 1], -1.9, 2.6, .5, 2.75, 3, '#3a3d40'); okno(['x', 3, 1], -14.2, -10.6, .9, 2.6, 3, '#3a3d40'); okno(['x', -9, -1], -13.4, -12, 1.5, 2.4); okno(['x', -9, -1], -17.4, -16, 1.5, 2.4); B2(3.02, 3.1, .3, 1, -14.4, -10.4, '#a2683a');
     { const m = obr(512, 96, (c, w, h) => { c.fillStyle = RE; c.fillRect(0, 0, w, h); mus(c, 62, 46, 34); c.fillStyle = '#fff'; F0(c, 58, 900); c.fillText('Shell Café', 300, 52, 380) }, .85); pl(m, 3.4, .62, -3.4, 3.25, -9.3, 0) } regal('z', -9.4, 1, 1, 2.6, 1.35, ['#c8202a', '#f0c419', '#2b63a8', '#3a3d40']); kosi(-8.4, -8.5, ['#f0c419', '#c8202a', '#2b63a8'], 1, 0);
     // živý plot medzi vjazdom a stojanmi
-    { const H = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.25); for (let k = 0; k <= n; k++) { const X = a[0] + (b[0] - a[0]) * k / n, Z = a[1] + (b[1] - a[1]) * k / n, b0 = zem(X, Z); P.push([new T.SphereGeometry(.72, 9, 7), (c, x2, y2, z2) => c.set('#24431f').lerp(new T.Color('#6a8f45'), Math.max(0, Math.min(1, (y2 - b0) / 1.7 + Math.sin(x2 * 31 + y2 * 17 + z2 * 23) * .2))), at(X, b0 + .6, Z, .95, 1.05 + (k % 3) * .08, .95)]) } }; H([-15.4, -14], [-15.2, 6]); H([-15, 7.2], [-11.4, 12.6]); solid(rect(-16, -14.7, -14.6, 6.4)) }
+    { const H = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.25); for (let k = 0; k <= n; k++) { const X = a[0] + (b[0] - a[0]) * k / n, Z = a[1] + (b[1] - a[1]) * k / n, b0 = zem(X, Z); ZM.push(at(X, b0 - .1, Z, .76, 1.42 + (k % 3) * .1, .76, k * 2.1)); ZP.push([new T.SphereGeometry(.72, 9, 7), (c, x2, y2, z2) => c.set('#24431f').lerp(new T.Color('#6a8f45'), Math.max(0, Math.min(1, (y2 - b0) / 1.7 + Math.sin(x2 * 31 + y2 * 17 + z2 * 23) * .2))), at(X, b0 + .6, Z, .95, 1.05 + (k % 3) * .08, .95)]) } }; H([-15.4, -14], [-15.2, 6]); H([-15, 7.2], [-11.4, 12.6]); solid(rect(-16, -14.7, -14.6, 6.4)) }
     // nádrž na plyn, skriňa a cenový stĺp
     { const b = zem(-11, 24); P.push([new T.CylinderGeometry(.62, .62, 3, 16).rotateZ(HP), '#eef0ef', at(-12.4, b + 1.25, 24)]); for (const m of [-1.5, 1.5]) P.push([new T.SphereGeometry(.62, 14, 10), '#eef0ef', at(-12.4 + m, b + 1.25, 24, .55, 1, 1)]); for (const m of [-1, 1]) B2(-12.5 + m, -12.3 + m, b - .2, b + .8, 23.5, 24.5, '#8f9598'); B2(-9.4, -6.6, b - .2, b + 2.6, 22.9, 25.1, '#eceae6'); B2(-9.5, -6.5, b + 2.6, b + 2.7, 22.8, 25.2, '#c9cccf'); const vv = obr(256, 256, (c, w, h) => { c.fillStyle = YE; c.fillRect(0, 0, w, h); mus(c, 128, 74, 48); c.fillStyle = RE; F0(c, 34); c.fillText('Vitajte', w / 2, 168); c.fillText('v Rajci', w / 2, 210) }, .4); pl(vv, 1.9, 1.9, -8, b + 1.45, 25.12, 0); solid(rect(-9.5, -6.5, 22.8, 25.2)); solid(rect(-14.4, -10.4, 23.3, 24.7)); for (let k = 0; k <= 8; k++) for (const Z of [21.9, 26]) cyl([-15 + k * .68, b - .1, Z], [-15 + k * .68, b + 1.5, Z], .02, '#3f6b4e', 4); for (const Z of [21.9, 26]) for (const h of [.4, .95, 1.5]) B2(-15, -9.55, b + h, b + h + .03, Z - .015, Z + .015, '#3f6b4e') }
     { const X = -6.5, Z = 35.5, b = zem(X, Z) - .3, tm = obr(320, 1024, (c, w, h) => { c.fillStyle = '#f7f6f2'; c.fillRect(0, 0, w, h); mus(c, 160, 152, 118); c.fillStyle = YE; c.fillRect(0, 292, w, 12); c.fillStyle = '#2d6d5a'; c.fillRect(20, 322, 280, 78); c.fillStyle = '#fff'; F0(c, 48, 900); c.fillText('Café', 160, 364); [['95', '1,639'], ['V-P', '1,849'], ['D', '1,689'], ['LPG', '0,859']].forEach(([n, t], i) => { const q = 420 + i * 104; c.fillStyle = ['#1d7a3a', RE, '#1b1e20', '#2b63a8'][i]; c.fillRect(20, q, 280, 92); c.fillStyle = '#fff'; F0(c, 34); c.fillText(n, 66, q + 48, 72); F0(c, 62); c.fillText(t, 204, q + 50) }); c.fillStyle = '#dcdad4'; c.fillRect(0, 850, w, 174) }, .85); B2(X - .16, X + .16, b, b + 7.2, Z - 1.15, Z + 1.15, '#f1f0ec'); B2(X - .2, X + .2, b, b + .5, Z - 1.25, Z + 1.25, '#9b9ea0'); for (const s of [1, -1]) pl(tm, 2.26, 7, X + s * .175, b + 3.68, Z, s * HP); solid(rect(X - .25, X + .25, Z - 1.3, Z + 1.3)) }
@@ -1505,9 +1617,10 @@ function station(f) {
     B2(2.2, 4.3, -.3, .12, 8.4, 18.4, '#b3b0a8'); B2(-8.4, 4.3, -.3, .12, 17.6, 18.9, '#b3b0a8'); for (const Z of [11.6, 13.6, 15.6]) { B2(2.75, 3.4, .72, .76, Z - .35, Z + .35, '#8b8f92'); cyl([3.07, .12, Z], [3.07, .72, Z], .035, '#3a3d40'); for (const m of [-.68, .68]) { B2(2.86, 3.28, .54, .58, Z + m - .2, Z + m + .2, '#1d2023'); B2(2.86, 3.28, .58, .98, Z + m * 1.28 - .02, Z + m * 1.28 + .02, '#1d2023'); for (const u of [2.9, 3.24]) for (const v of [-.17, .17]) cyl([u, .12, Z + m + v], [u, .55, Z + m + v], .015, '#1d2023', 4) } } for (const Z of [8.7, 18.1]) cyl([4.05, 0, Z], [4.05, 1.1, Z], .055, '#e2b21c'); B2(-6.9, -6, .12, 2.05, 17.62, 18.35, '#17191b'); B2(-4.6, -3.7, 2.1, 2.75, 17.6, 17.95, '#e4e6e6'); for (const Z of [8.7, 18.1]) solid(rect(3.95, 4.15, Z - .1, Z + .1));
     // odvodňovací žľab, stĺp s kartami, živý plot pri trati
     B2(4.7, 13.4, .1, .115, 3.35, 3.62, '#4b4f53'); { const b = zem(14.4, -11.4); cyl([14.4, b - .2, -11.4], [14.4, b + 3.7, -11.4], .05, '#c9cccf'); for (const [t, bg, h] of [['DKV', '#e8731c', 3.15], ['EW', '#1d4fa3', 2.4]]) { B2(13.85, 14.95, b + h, b + h + .62, -11.44, -11.36, bg); for (const s of [1, -1]) sign(t, bg, '#fff', 1.05, .58, 14.4, b + h + .31, -11.4 + s * .05, s > 0 ? 0 : Math.PI) } }
-    for (let k = 0; k < 21; k++) { const Z = -30 + k * 2.4, b = zem(-13.6, Z); P.push([geo.fence[2], (c, X, Y, Z2) => c.set('#1f3b1d').lerp(new T.Color('#5d8140'), Math.max(0, Math.min(1, (Y - b) / 3.4 + (Math.sin(X * 31 + Y * 17 + Z2 * 23) * .22)))), at(-13.6, b - .2, Z, 1, 2.35 + (k % 3) * .12, 1.9, HP)]) } solid(rect(-14.2, -13, -31, 19.5)); lampa(-11.8, -20, 7.5, HP); lampa(-11.8, 21, 7.5, HP);
+    for (let k = 0; k < 21; k++) { const Z = -30 + k * 2.4, b = zem(-13.6, Z); ZM.push(at(-13.6, b - .2, Z, 1, 2.35 + (k % 3) * .12, 1.9, HP)); ZP.push([geo.fence[2], (c, X, Y, Z2) => c.set('#1f3b1d').lerp(new T.Color('#5d8140'), Math.max(0, Math.min(1, (Y - b) / 3.4 + (Math.sin(X * 31 + Y * 17 + Z2 * 23) * .22)))), at(-13.6, b - .2, Z, 1, 2.35 + (k % 3) * .12, 1.9, HP)]) } solid(rect(-14.2, -13, -31, 19.5)); lampa(-11.8, -20, 7.5, HP); lampa(-11.8, 21, 7.5, HP);
   }
   if (S.strip) { const [a, b, c, d] = S.strip, h = (X, Z) => zem(X, Z), kr = (x0, x1, z0, z1, col) => { const n = Math.max(1, Math.round((z1 - z0) / 4)); for (let k = 0; k < n; k++) { const p = z0 + (z1 - z0) * k / n, q = z0 + (z1 - z0) * (k + 1) / n, e = h((x0 + x1) / 2, (p + q) / 2); B2(x0, x1, e - .3, e + .2, p, q, col) } }, Y = S.zlte ? '#d6a72c' : '#b2b0a9'; for (const q of [[a, a + .15, c + 1.4, d - 1.4, '#a9a7a0'], [b - .15, b, c + 1.4, d - 1.4, '#a9a7a0'], [a, a + .15, c, c + 1.4, Y], [b - .15, b, c, c + 1.4, Y], [a, a + .15, d - 1.4, d, Y], [b - .15, b, d - 1.4, d, Y], [a, b, c, c + .15, Y], [a, b, d - .15, d, Y]]) kr(...q); if (S.zlte) solid(rect(a + .3, b - .3, c + .5, d - .5)) }
+  if (ZP.length) { const m = new T.Mesh(merge(ZP), mats.prop); m.castShadow = m.receiveShadow = true; g.add(m); kry.push({ s: m, t: ZP[0][0] === geo.fence[2] ? 1 : 0, L: ZM }) }
   const m = new T.Mesh(merge(P), mats.prop); m.castShadow = m.receiveShadow = true; const gm = new T.Mesh(merge(GL.length ? GL : [[box(.01, .01, .01), '#fff']]), mats.glass); g.add(m, gm, new T.Mesh(merge(CE), mats.ceil));
   for (const [mt, L2] of PL) { const G = new T.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2]]) { const A = []; for (const q of L2) A.push(...q.attributes[k].array); G.setAttribute(k, new T.Float32BufferAttribute(A, n)) } g.add(new T.Mesh(G, mt)) }
   const [lx, lz, lw, ld] = S.lit, lit = new T.Mesh(new T.PlaneGeometry(lw * .8, ld * .8).rotateX(Math.PI / 2), mats.lamp2); lit.position.set(lx, S.y - .22, lz); g.add(lit); const [pux, puz] = W(lx, lz), pq = Math.abs(Math.cos(S.ry)) > .7, pool = new T.Mesh(svetloNaZemi([[pux, puz, 0]], x, z, pq ? lw * .72 : ld * .72 + 4, pq ? ld * .72 + 4 : lw * .72, 0), mats.pool); pool.position.set(x, 0, z); pool.renderOrder = 3; pool.visible = false; scene.add(pool); glow.push(pool, lit); lit.visible = false; scene.add(g);
@@ -1549,7 +1662,7 @@ function rozsad(m, d, n, R, px, pz) {
 }
 function grassAt(px, pz) { if (!ultraV) rozsad(grass, gd, GN, GR, px, pz) }
 // Vzdialenosť od kraja miesta, kde smie rásť tráva (záporná = nesmie)
-const travaD = (x, z) => { const c = cls(x, z); if (c > 3 || vPark(x, z) || typeof ZN !== 'undefined' && ZN.gor(x, z) || onPad(x, z) || (c === 3 || c === 0) && city(x, z)) return -2; return Math.min(2, near(x, z).d - .25, nearP(x, z).d - .15) };
+const travaD = (x, z, les) => { const c = cls(x, z); if (c > 3 && !(les && c === 5) && !(les === 2 && c === 6) || vPark(x, z) || typeof ZN !== 'undefined' && ZN.gor(x, z) || onPad(x, z) || (c === 3 || c === 0) && city(x, z)) return -2; return Math.min(2, near(x, z).d - .25, nearP(x, z).d - .15) };
 // Dohľad podľa kvality: časti mapy, jemný terén, podrobné stromy, trsy trávy
 const DOH = [[1500, 420, 100, 1800], [2300, 760, 330, GN], [2300, 1200, 330, GN]];
 function dohlad(q) { [VR, FR, TR, grass.count] = DOH[q]; update.k = 0; fx = -1e9 }
@@ -1582,5 +1695,5 @@ async function load(sc, data, prog) {
 }
 function setNight(n) { night = n; if (typeof STAV !== 'undefined') STAV.night(n); for (const k of ['w0', 'w1', 'w2', 'w3', 'w4', 'w5', 'w6']) mats[k].emissiveIntensity = n * (k === 'w3' ? .7 : .85); for (const c of chunks.values()) if (c.nap) c.nap.material.emissiveIntensity = n * .75; mats.lamp.color.set(n ? '#fff0cf' : '#d8d8d0'); mats.pool.opacity = n * .8; /* svetlo lampy násobí farbu cesty, aby čiary ostali viditeľné */ Object.assign(mats.pool, { blending: T.CustomBlending, blendSrc: T.DstColorFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor }); mats.pool.color.setScalar(4.4); for (const c of chunks.values()) if (c.pool) c.pool.visible = n > 0; for (const g of glow) g.visible = n > 0; mats.glass.emissiveIntensity = n * .55; mats.con.emissiveIntensity = .24 * (1 - n * .95); mats.rib.emissiveIntensity = .2 * (1 - n * .95); mats.ceil.color.set(n ? '#b9a98c' : '#8f9088'); for (const [m, k] of signs) m.emissiveIntensity = n * k }
 const nodeAt = (w, i) => nodes.get(Math.round(w.x[i] / M.u) * 65536 + Math.round(w.z[i] / M.u)) || [];
-return { VODA, ultra, rieka, nearP, pav, styl, druh, naTrase, M, ways, lines, solids, nodes, mats, Buf, LIFT, CH, grain, surf, deck, sup, railing, wayY, onPad, load, hAt, cls, near, update, solid, smash, setNight, zast, zasW, plocha, casti, pruhPosun, prof, kraje, B: () => B, grassAt, merge, at, tex, rng, nodeAt, hash, key, HC, chunks, dohlad, geo, hHr, zrkadlo, byChunk, travaD, SUMOK, PRESVIT, farba: b => PALB[b.wc || (FAR[b.k] || FAR[0])[hrs(b.x[0], b.z[0])() * (FAR[b.k] || FAR[0]).length | 0]], H1: () => H1 };
+return { DV, kry, city, onRail, building, VODA, ultra, rieka, breh, nearP, pav, styl, druh, naTrase, M, ways, lines, solids, nodes, mats, Buf, LIFT, CH, grain, surf, deck, sup, railing, wayY, onPad, load, hAt, cls, near, update, solid, smash, setNight, zast, zasW, plocha, casti, pruhPosun, prof, kraje, B: () => B, grassAt, merge, at, tex, rng, nodeAt, hash, key, HC, chunks, dohlad, geo, hHr, zrkadlo, byChunk, travaD, SUMOK, PRESVIT, VECER, farba: b => PALB[b.wc || (FAR[b.k] || FAR[0])[hrs(b.x[0], b.z[0])() * (FAR[b.k] || FAR[0]).length | 0]], H1: () => H1 };
 })();

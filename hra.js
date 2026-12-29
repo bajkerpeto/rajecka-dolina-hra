@@ -7,7 +7,7 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('rajec-
 // ---------- hmla sfarbená slnkom (near = hustota, far = azimut slnka + 10 × sila) ----------
 Object.assign(T.ShaderChunk, {
   fog_pars_vertex: '#ifdef USE_FOG\nvarying vec3 vFogD;\n#endif', fog_vertex: '#ifdef USE_FOG\nvFogD=(vec4(mvPosition.xyz,0.)*viewMatrix).xyz;\n#endif',
-  fog_pars_fragment: '#ifdef USE_FOG\nuniform vec3 fogColor;varying vec3 vFogD;uniform float fogNear;uniform float fogFar;\n#ifdef SHADOWMAP_TYPE_PCF\nuniform vec4 uHz;uniform float uSb;' + UL.nebo.HO + '\n#endif\n#endif',
+  fog_pars_fragment: '#ifdef USE_FOG\nuniform vec3 fogColor;varying vec3 vFogD;uniform float fogNear;uniform float fogFar;\n#ifdef SHADOWMAP_TYPE_PCF\nuniform vec4 uHz;uniform float uSb,uVe;' + UL.nebo.HO + '\n#endif\n#endif',
   fog_fragment: `#ifdef USE_FOG
   float fl=length(vFogD),fk=floor(fogFar/10.),fa=fogFar-10.*fk,ft=vFogD.y*.0022;
   float fv=fl*exp(-max(0.,cameraPosition.y-380.)*.0022)*(abs(ft)<.001?1.:(1.-exp(-ft))/ft);
@@ -64,15 +64,41 @@ const TS = 62, TN = 10, TF = 420; // polovica šírky mapy tieňov v metroch, bl
 }
 // derivácie vyššie nesmú byť vo vetve, preto sa tieň počíta vždy a príznak ho len zapne
 T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= all\( bvec2\( directLight\.visible, receiveShadow \) \) \? (getShadow\( directionalShadowMap.*?vDirectionalShadowCoord\[ i \] \)) : 1\.0;/, '\n#ifdef SHADOWMAP_TYPE_PCF\ndirectLight.color*=mix(1.,$1,float(receiveShadow));\n#else\n$&\n#endif\n');
+// Ultra: stretávacie svetlá podľa vzorca. Blízko auta široké a mäkké, hore ostrá hranica, ktorá vpravo stúpa a svieti ďalej; nad ňou ostane len slabý závoj, aby bolo vidno značky
+T.ShaderChunk.lights_pars_begin = T.ShaderChunk.lights_pars_begin.replace('#if NUM_SPOT_LIGHTS > 0', `#if NUM_SPOT_LIGHTS > 0
+#ifdef SHADOWMAP_TYPE_PCF
+float stret(vec3 l,vec3 o){vec3 f=-o,r=normalize(cross(f,(viewMatrix*vec4(0.,1.,0.,0.)).xyz)),s=-l;float z=dot(s,f);if(z<.05)return 0.;
+  float x=atan(dot(s,r),z),y=asin(clamp(dot(s,cross(r,f)),-1.,1.)),e=.054+clamp(x-.01,0.,.17)*.26-y,w=exp(-x*x*5.),k=x-.04;
+  return smoothstep(-.006,.014,e)*(w*1.9*exp(-max(e,0.)*2.2)+5.5*exp(-e*e*420.-k*k*22.))+.05*w*smoothstep(.35,.1,y);}
+#endif`).replace('float spotAttenuation = getSpotAttenuation( spotLight.coneCos, spotLight.penumbraCos, angleCos );', `
+#ifdef SHADOWMAP_TYPE_PCF
+float spotAttenuation=stret(light.direction,spotLight.direction);
+#else
+$&
+#endif
+`);
 // Zmena druhu tieňov mení shadery: každý materiál sa obnoví pri najbližšom kreslení, aj keď práve nie je v scéne.
 let tv = 0; T.Material.prototype.onBeforeRender = function () { if ((this.tv | 0) !== tv) { this.tv = tv; this.needsUpdate = true } };
 // kvalita: 0 = Rýchla, 1 = Krásna, 2 = Ultra. Zatienenie kútov, mäkké tiene, svetlo vo vzduchu, odrazy a mihotanie vody má len Ultra.
 const ultra = () => qual === 2;
-function tienMapa() { const u = ultra(), t = u ? T.PCFShadowMap : T.PCFSoftShadowMap; sun.shadow.mapSize.setScalar(qual ? 3072 : 1024); sun.shadow.bias = u ? -.0002 : -.0005; sun.shadow.radius = u ? TOD[tod].ts : 1; if (R.shadowMap.type !== t) { R.shadowMap.type = t; tv++ } SV.ultra(u); UL.zapni(u) }
+// Dážď (len Ultra): sivá obloha, hmla na kopcoch, mäkké svetlo zhora takmer bez tieňov. ja = jas a farba oblohy pre dennú dobu, da = farba kvapiek
+let prsi = store.get('dazd', 0);
+const DAZD = { neb: 'dazd', el: 1.3, k: 0, kot: '#000', lu: 0, ka: 0, ts: 8.07, dz: 1, sv: [1, 1, 1],
+  den: { ja: [.95, 1, 1.07], hor: '#9aa3a9', sun: '#e8eef4', si: .5, amb: 1.6, exp: .92, gr: '#3c4038', ti: [.95, 1, 1.04], ko: .24, sy: .9, hz: [2.4e-4, 2.5e-4, 2.6e-4, 7.5e-4], lz: [.2, .21, .22], ls: [.05, .055, .06], en: .8, da: [.62, .66, .7] },
+  vecer: { ja: [.33, .345, .41], hor: '#59626f', sun: '#b4c0d6', si: .13, amb: 1.6, exp: 1.12, gr: '#20242a', ti: [.92, .99, 1.08], ko: .2, sy: .92, hz: [2.4e-4, 2.5e-4, 2.6e-4, 7.5e-4], lz: [.05, .052, .06], ls: [.012, .013, .016], en: .85, da: [.23, .245, .28] },
+  noc: { ja: [.017, .021, .03], hor: '#0d121c', sun: '#9fb0d0', si: .1, hz: [2e-4, 2.1e-4, 2.2e-4, 5e-4], en: .9, da: [.022, .025, .032], df: [.05, .078, .135, 1] } };
+// nastavenie dennej doby; Ultra môže mať niektoré hodnoty vlastné
+const doba = k => !ultra() ? TOD[k] : prsi ? { ...TOD[k], ...DAZD, ...DAZD[k] } : TOD[k].u ? { ...TOD[k], ...TOD[k].u } : TOD[k];
+const lije = () => ultra() && UL.U.uDz.value > 0;
+function tienMapa() { const u = ultra(), t = u ? T.PCFShadowMap : T.PCFSoftShadowMap; sun.shadow.mapSize.setScalar(qual ? 3072 : 1024); sun.shadow.bias = u ? -.0002 : -.0005; sun.shadow.radius = u ? doba(tod).ts : 1; if (R.shadowMap.type !== t) { R.shadowMap.type = t; tv++ } SV.ultra(u); UL.zapni(u) }
 // ladenie farieb: ti = nádych tieňov, sv = nádych svetiel, ko = kontrast, sy = sýtosť; ts = tiene: sila v desatinách + mäkkosť; lu = slnečné lúče; ka = mihotanie od vody pod mostmi; en = sila okolitého svetla zo skutočnej oblohy (len Ultra)
 const TOD = {
-  den: { el: .72, az: 3.9, zen: '#2c68b4', hor: '#b4cde0', sun: '#fff0d8', si: 3.2, fog: .00026, k: 2, amb: 1.85, exp: .86, night: 0, cl: '#ffffff', cd: '#8fa0b4', gr: '#6d7448', ti: [.95, .99, 1.04], sv: [1, .99, .96], ko: .3, sy: 1.14, ts: 10.022, hz: [9e-6, 2e-5, 4.2e-5, 6e-5], lu: .24, lz: [.3, .3, .31], ls: [.13, .17, .1], ka: .5, en: .66 },
-  vecer: { el: .17, az: 4.45, zen: '#3a5f9c', hor: '#e6bd9c', sun: '#ffc08a', si: 3.3, fog: .00036, k: 6, amb: 1.2, exp: .99, night: 0, cl: '#ffd0aa', cd: '#8480a0', gr: '#5a5a48', ti: [.82, 1, 1.12], sv: [1, .965, .83], ko: .2, sy: 1.2, ts: 10.032, hz: [1e-5, 2.2e-5, 4.4e-5, 9e-5], lu: .8, lz: [.1, .085, .08], ls: [.045, .043, .035], ka: .3, en: .95 },
+  den: { el: .72, az: 3.9, zen: '#2c68b4', hor: '#b4cde0', sun: '#fff0d8', si: 3.2, fog: .00026, k: 2, amb: 1.85, exp: .86, night: 0, cl: '#ffffff', cd: '#8fa0b4', gr: '#6d7448', ti: [.95, .99, 1.04], sv: [1, .99, .96], ko: .3, sy: 1.14, ts: 10.01, hz: [9e-6, 2e-5, 4.2e-5, 6e-5], lu: .24, lc: .35, lz: [.3, .3, .31], ls: [.13, .17, .1], ka: .5, en: .66,
+    // Ultra: jasná modrá obloha
+    u: { ja: [.95, 1.02, 1.1] } },
+  vecer: { el: .17, az: 4.45, zen: '#3a5f9c', hor: '#e6bd9c', sun: '#ffc08a', si: 3.3, fog: .00036, k: 6, amb: 1.2, exp: .99, night: 0, cl: '#ffd0aa', cd: '#8480a0', gr: '#5a5a48', ti: [.82, 1, 1.12], sv: [1, .965, .83], ko: .2, sy: 1.2, ts: 10.014, hz: [1e-5, 2.2e-5, 4.4e-5, 9e-5], lu: .8, lc: 1.2, lz: [.1, .085, .08], ls: [.045, .043, .035], ka: .3, en: .95,
+    // Ultra: slnko tesne nad kopcami, tam, kde žiari na oblohe; kot = farba kotúča slnka; ve = večerné svetlo v tráve, zemi a listoch
+    u: { el: .13, sun: '#ffa869', si: 3.5, exp: 1, ti: [.94, 1, 1.05], ko: .1, sy: 1.14, lu: .95, lz: [.13, .085, .085], amb: 1.5, kot: '#ff8f3c', ve: 1, df: [.014, .018, .03, 1.25] } },
   noc: { el: .62, az: 2.4, zen: '#060a18', hor: '#182238', sun: '#9fb8f0', si: .75, fog: .0004, k: 1, amb: 1.5, exp: 1.35, night: 1, cl: '#2a3347', cd: '#0b0f1c', gr: '#0c1010', ti: [.78, .95, 1.18], sv: [1, .968, .89], ko: .12, sy: 1.12, ts: 7.07, hz: [1.2e-5, 2.4e-5, 4.4e-5, 1.1e-4], lu: 0, lz: [.016, .017, .022], ls: [.004, .005, .008], ka: 0, en: .9 } };
 
 let R, scene, cam, sun, sky, skyEnv, skyM, skyE, pmrem, envRT, rt, comp, glows, car, tod = 'den', mode = 'load', view = store.get('view', 0), qual = store.get('q', touch ? 0 : 1), scale = 1, W = 1, H = 1;
@@ -94,13 +120,13 @@ let skyU = null; // skutočná obloha: viditeľná a tá, z ktorej sa počíta o
 let nearK = 1; // stlmenie vlastných svetiel tesne za iným autom
 function setTod(k) {
   // v Ultra ostane doterajšia obloha, kým sa nestiahne nová; potom sa vymení všetko naraz
-  const hot = q => { if (ultra() && tod === q) setTod(q) }; tod = k; if (ultra() && UL.nebo.kto && UL.nebo.kto !== k) { UL.nebo.daj(k, hot); return }
-  const o = TOD[k], d = V3(Math.sin(o.az) * Math.cos(o.el), Math.sin(o.el), Math.cos(o.az) * Math.cos(o.el)); sun.d = d;
+  tod = k; const o = doba(k), nb = o.neb || k, hot = q => { if (ultra() && (doba(tod).neb || tod) === q) setTod(tod) }; if (ultra() && UL.nebo.kto && UL.nebo.kto !== nb) { UL.nebo.daj(nb, hot); return }
+  const d = V3(Math.sin(o.az) * Math.cos(o.el), Math.sin(o.el), Math.cos(o.az) * Math.cos(o.el)); sun.d = d;
   for (const m of [skyM, skyE]) { const u = m.uniforms; u.zen.value.set(o.zen); u.hor.value.set(o.hor); u.gr.value.set(o.gr); u.sc.value.set(o.sun); u.ca.value.set(o.cl); u.cb.value.set(o.cd); u.sd.value.copy(d); u.k.value = o.k / 10; u.nt.value = o.night; if (m === skyE && !o.night) { const q = u.zen.value, g = (q.r + q.g + q.b) / 3; q.lerp(new T.Color(g * 1.12, g * 1.06, g), k === 'den' ? .55 : .3) } }
   // Ultra má skutočnú oblohu; kým sa stiahne, ostáva nakreslená
-  { const N = UL.nebo, u = ultra(); if (!u) N.zahod(); const h = u && N.daj(k, hot); if (h) { skyU ??= [N.mat(0), N.mat(1)]; for (const m of skyU) N.nastav(m, o, d); skyU[1].uniforms.env.value = o.en } sky.material = h ? skyU[0] : skyM; skyEnv.material = h ? skyU[1] : skyE; N.obzor(o, d) }
+  { const N = UL.nebo, u = ultra(); if (!u) N.zahod(); const h = u && N.daj(nb, hot); if (h) { skyU ??= [N.mat(0), N.mat(1)]; for (const m of skyU) N.nastav(m, o, d); skyU[1].uniforms.env.value = o.en } sky.material = h ? skyU[0] : skyM; skyEnv.material = h ? skyU[1] : skyE; N.obzor(o, d) }
   sun.color.set(o.sun); sun.intensity = o.si; sun.shadow.radius = ultra() ? o.ts : 1; scene.fog = new T.Fog(o.hor, o.fog, o.az + 10 * o.k); envRT?.dispose(); const es = new T.Scene(); es.add(skyEnv); envRT = pmrem.fromScene(es, 0, .1, 100); scene.environment = envRT.texture;
-  scene.traverse(q => { if (q.isMesh && q.material.isMeshStandardMaterial) q.material.envMapIntensity = o.amb * (q.material === AUTA.m.glass ? 1.5 : 1) }); for (const k in SV.mats) if (SV.mats[k].isMeshStandardMaterial) SV.mats[k].envMapIntensity = o.amb; SV.mats.water.envMapIntensity = o.amb * .6; AUTA.okolie(o.amb); AUTA.LAKU.lz.value.fromArray(o.lz); AUTA.LAKU.ls.value.fromArray(o.ls); { const u = comp.mat.uniforms; u.ex.value = o.exp; u.ti.value.fromArray(o.ti); u.sv.value.fromArray(o.sv); u.ko.value = o.ko; u.sy.value = o.sy } SV.setNight(o.night); UL.U.uHz.value.fromArray(o.hz); UL.svetlo(o, d); UL.nocne(o.night); ZN.night(o.night, o.amb); lights = o.night === 1; AUTA.m.headN.emissiveIntensity = o.night ? 5 : 3; AUTA.m.tail.emissiveIntensity = o.night ? 1.5 : .8;
+  scene.traverse(q => { if (q.isMesh && q.material.isMeshStandardMaterial) q.material.envMapIntensity = o.amb * (q.material === AUTA.m.glass ? 1.5 : 1) }); for (const k in SV.mats) if (SV.mats[k].isMeshStandardMaterial) SV.mats[k].envMapIntensity = o.amb; SV.mats.water.envMapIntensity = o.amb * .6; AUTA.okolie(o.amb); AUTA.LAKU.lz.value.fromArray(o.lz); AUTA.LAKU.ls.value.fromArray(o.ls); { const u = comp.mat.uniforms; u.ex.value = o.exp; u.ti.value.fromArray(o.ti); u.sv.value.fromArray(o.sv); u.ko.value = o.ko; u.sy.value = o.sy } SV.setNight(o.night); UL.U.uHz.value.fromArray(o.hz); UL.svetlo(o, d); UL.U.uVe.value = o.ve || 0; UL.U.uDz.value = o.dz || 0; UL.dazd.farba(o.da); UL.nocne(o.night); ZN.night(o.night, o.amb); lights = o.night === 1; AUTA.m.headN.emissiveIntensity = o.night ? 5 : 3; AUTA.m.tail.emissiveIntensity = o.night ? 1.5 : .8;
 }
 let lights = false;
 // najbližšie lampy k autu: svietia na lak a odrážajú sa v ňom
@@ -111,10 +137,10 @@ const AOM = 80; // po koľko metrov sa počíta zatienenie kútov
 function makeComp() {
   const vs = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', sm = (f, un, o = {}) => new T.ShaderMaterial({ vertexShader: vs, fragmentShader: 'varying vec2 u;\n' + f, uniforms: un, depthTest: false, depthWrite: false, ...o });
   const q = new T.Mesh(new T.PlaneGeometry(2, 2)), s = new T.Scene(), c = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); q.frustumCulled = false; s.add(q);
-  const down = sm('uniform sampler2D t;uniform vec2 p;uniform float th;void main(){vec3 c=(texture2D(t,u+p).rgb+texture2D(t,u-p).rgb+texture2D(t,u+vec2(p.x,-p.y)).rgb+texture2D(t,u+vec2(-p.x,p.y)).rgb)*.25;if(th>0.){c=min(c,vec3(24.));float l=max(c.r,max(c.g,c.b));c*=smoothstep(th,th*2.6,l);}gl_FragColor=vec4(c,1.);}', { t: { value: null }, p: { value: new T.Vector2() }, th: { value: 0 } });
+  const down = sm('uniform sampler2D t,d;uniform vec2 p,ps;uniform float th;void main(){vec3 c=(texture2D(t,u+p).rgb+texture2D(t,u-p).rgb+texture2D(t,u+vec2(p.x,-p.y)).rgb+texture2D(t,u+vec2(-p.x,p.y)).rgb)*.25;if(th>0.){c=min(c,vec3(24.));float l=max(c.r,max(c.g,c.b));c*=smoothstep(th,th*2.6,l);if(ps.x>0.&&l>th&&textureLod(d,u,0.).x<1.){float s=0.;for(int i=0;i<8;i++){float a=float(i)*.785;vec2 o=vec2(cos(a),sin(a))*ps;vec3 q=textureLod(t,u+o*11.,0.).rgb,w=textureLod(t,u+o*26.,0.).rgb;s+=min(1.,max(q.r,max(q.g,q.b))/th)+min(1.,max(w.r,max(w.g,w.b))/th);}c*=1.-smoothstep(.2,.55,s/16.);}}gl_FragColor=vec4(c,1.);}', { t: { value: null }, p: { value: new T.Vector2() }, ps: { value: new T.Vector2() }, d: { value: null }, th: { value: 0 } });   // ps: v Ultra žiari len slnko a drobné iskry; keď svieti aj okolie bodu, je to plocha
   const up = sm('uniform sampler2D t;uniform vec2 p;void main(){vec3 c=texture2D(t,u).rgb*4.;c+=(texture2D(t,u+vec2(p.x,0.)).rgb+texture2D(t,u-vec2(p.x,0.)).rgb+texture2D(t,u+vec2(0.,p.y)).rgb+texture2D(t,u-vec2(0.,p.y)).rgb)*2.;c+=texture2D(t,u+p).rgb+texture2D(t,u-p).rgb+texture2D(t,u+vec2(p.x,-p.y)).rgb+texture2D(t,u+vec2(-p.x,p.y)).rgb;gl_FragColor=vec4(c/16.,1.);}', { t: { value: null }, p: { value: new T.Vector2() } }, { blending: T.AdditiveBlending, transparent: true });
   // zatienenie v kútoch: z hĺbky obrazu, v polovičnom rozlíšení, rozmazané len v rámci jednej plochy; výsledok je (jas, vzdialenosť)
-  const HL = `uniform sampler2D d;uniform vec4 pj;uniform vec2 pz;float Z(vec2 q){return pz.y/(textureLod(d,q,0.).x*2.-1.+pz.x);}`, uH = { d: { value: null }, pj: { value: new T.Vector4() }, pz: { value: new T.Vector2() } };
+  const HL = `uniform sampler2D d;uniform vec4 pj;uniform vec2 pz;float Z(vec2 q){return pz.y/(textureLod(d,q,0.).x*2.-1.+pz.x);}`, uH = { d: { value: null }, pj: { value: new T.Vector4() }, pz: { value: new T.Vector2() } }; down.uniforms.d = uH.d;
   const kut = sm(HL + `uniform vec2 px;
   vec3 V(vec2 q){q=(floor(q/px+.25)+.5)*px;float z=Z(q);return vec3((q*2.-1.+pj.zw)*pj.xy*z,-z);}
   void main(){vec3 p=V(u);float z=-p.z;if(z>${AOM}.){gl_FragColor=vec4(1.,min(z,6e4),0.,1.);return;}
@@ -128,6 +154,20 @@ function makeComp() {
   // svetlo vo vzduchu, štvrtinové rozlíšenie: cez deň lúče od slnka (jasná obloha rozmazaná smerom od slnka), v noci kužeľ svetlometov a lámp počítaný po vzdialenosť, kde lúč pohľadu narazí na predmet
   const uS = { sl: { value: new T.Vector2() } }, luc = sm(HL + `uniform sampler2D t;uniform vec2 sl,px;uniform float as;void main(){vec2 q=(u-sl)*vec2(as,1.);float f=exp(-dot(q,q)*4.5);vec3 c=vec3(0.);if(f>.01)for(int i=0;i<4;i++){vec2 o=u+px*(vec2(mod(float(i),2.),float(i/2))*2.-1.);c+=min(textureLod(t,o,0.).rgb,vec3(2.2))*step(9300.,Z(o));}gl_FragColor=vec4(c*.25*f,1.);}`, { ...uH, ...uS, t: { value: null }, px: { value: new T.Vector2() }, as: { value: 1 } });
   const luv = sm('uniform sampler2D t;uniform vec2 sl;uniform float k,z;void main(){vec2 d=(sl-u)*k;vec3 c=vec3(0.);for(int i=0;i<8;i++){vec2 q=u+d*float(i),e=step(abs(q-.5),vec2(.5));c+=textureLod(t,q,0.).rgb*e.x*e.y*(1.-float(i)*z);}gl_FragColor=vec4(c*.125,1.);}', { ...uS, t: { value: null }, k: { value: 0 }, z: { value: 0 } });
+  // Lúče medzi stromami: od kamery vzduchom 14 krokov, každý sa v mapách tieňov pozrie, či naň svieti slnko. Výsledok je (svetlo, vzdialenosť).
+  const uL = { sm: { value: null }, vm: { value: new T.Matrix4() }, sd: { value: V3() }, uK: UL.U.uK, uK2: UL.U.uK2, uSn: UL.U.uSn }, lup = sm('#include <packing>\n' + HL + `uniform sampler2D sm,uK2;uniform mat4 vm;uniform vec3 sd;uniform vec4 uK[4];uniform float uSn;
+  float sv(vec3 p){vec3 c=(vm*vec4(p,1.)).xyz;vec2 e=abs(c.xy-.5)*2.;if(max(e.x,e.y)<.97)e.x=step(c.z-.0006,unpackRGBAToDepth(textureLod(sm,c.xy,0.)));else{
+    vec3 a=vec3(c.xy*uK[0].x+uK[0].yz,c.z*uK[1].x+uK[1].y);e=abs(a.xy-.5)*2.;e.x=max(e.x,e.y)<1.&&uK[1].w>0.?step(a.z-.0006,unpackRGBAToDepth(textureLod(uK2,a.xy,0.))):0.;}return e.x;}
+  void main(){float z=min(Z(u),6e4);vec3 p=vec3((u*2.-1.+pj.zw)*pj.xy,-1.);float l=length(p),D=min(z*l,110.);vec3 d=p/l;
+    // najsilnejšie proti slnku, so slnkom za chrbtom skoro nič
+    float f=pow(max(0.,.5+.5*dot(d,sd)),6.),s=0.,h=0.;if(f<.004||D<2.){gl_FragColor=vec4(0.,0.,0.,z);return;}
+    float n=fract(52.9829189*fract(dot(gl_FragCoord.xy+uSn,vec2(.06711056,.00583715)))),a=0.;
+    for(int i=0;i<14;i++){float b=(float(i)+1.)/14.;b=D*b*sqrt(b);float t=mix(a,b,n),l=sv(d*t),g=(b-a)*smoothstep(1.5,9.,t)*exp(-t*.012);s+=l*g;h+=(1.-l)*g;a=b;}
+    // g = koľko vzduchu je v tieni: bez stromov okolo žiadne lúče nevzniknú
+    gl_FragColor=vec4(s*.045*f,h/max(s+h,.01),0.,z);}`, { ...uH, ...uL });
+  // zrno sa rozmaže len pozdĺž lúčov (všetky mieria k slnku), preto ostanú ostré; body v inej vzdialenosti sa nemiešajú
+  const lur = sm(`uniform sampler2D t;uniform vec3 sl;uniform vec2 px;uniform float uSn;void main(){vec4 c=textureLod(t,u,0.);vec2 e=(sl.xy-u*sl.z)/px;float l=length(e);e*=px/max(l,1e-4);float n=fract(52.9829189*fract(dot(gl_FragCoord.xy+uSn,vec2(.06711056,.00583715))))-.5,w=1.;vec2 s=c.rg;
+    for(int i=-5;i<6;i++){vec4 q=textureLod(t,u+e*(float(i)+n)*2.4,0.);float k=max(.0,1.-abs(q.a-c.a)/(min(q.a,c.a)*.35+1.));if(min(q.a,c.a)>110.)k=1.;s+=q.rg*k;w+=k;}gl_FragColor=vec4(s/w,0.,c.a);}`, { t: { value: null }, sl: { value: V3() }, px: { value: new T.Vector2() }, uSn: UL.U.uSn });
   // zmenšený obraz so vzdialenosťou pre odrazy vo vode, v oknách a na ceste v ďalšej snímke
   const kop = sm(HL + 'uniform sampler2D t;void main(){gl_FragColor=vec4(min(textureLod(t,u,0.).rgb,vec3(6.)),min(Z(u),6e4));}', { ...uH, t: { value: null } }), C = [], pm = new T.Matrix4(); let rk = 0;
   function odraz() {
@@ -136,33 +176,46 @@ function makeComp() {
   }
   const NL = 6, LP = Array.from({ length: NL }, () => new T.Vector4()), kuz = sm(HL + `uniform vec4 lp[${NL}];uniform vec3 dn,hp,hd;uniform float hs;void main(){float z=min(Z(u),160.);vec3 p=vec3((u*2.-1.+pj.zw)*pj.xy*z,-z),c=vec3(0.);float D=length(p);vec3 d=p/D;
     for(int i=0;i<${NL};i++){vec3 L=lp[i].xyz;if(lp[i].w<=0.)continue;float b=dot(L,d),h=sqrt(max(dot(L,L)-b*b,0.)+.2);vec3 q=d*clamp(b,0.,D)-L;float l=length(q);c+=vec3(1.,.66,.3)*lp[i].w*(atan((D-b)/h)+atan(b/h))/h*smoothstep(.5,.98,dot(q+dn*.25,dn)/length(q+dn*.25))*exp(-l*.3);}
-    if(hs>0.){float e=max(.15,dot(d,hd)),a=max(0.,dot(hp,hd)/e),b=min(D,a+28.),n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),s=0.;if(b>a){for(int i=0;i<12;i++){vec3 r=d*mix(a,b,(float(i)+n)/12.)-hp;float x=dot(r,hd),R=.45+x*.2;s+=step(0.,x)*max(0.,1.-dot(r-hd*x,r-hd*x)/(R*R))*exp(-x*.11);}c+=vec3(1.,.93,.78)*hs*s*(b-a)/12.;}}
+    if(hs>0.){float e=max(.15,dot(d,hd)),a=max(0.,dot(hp,hd)/e),b=min(D,a+28.),n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),s=0.;if(b>a){for(int i=0;i<12;i++){vec3 r=d*mix(a,b,(float(i)+n)/12.)-hp;float x=dot(r,hd),R=.45+x*.2;s+=step(0.,x)*smoothstep(1.,7.,mix(a,b,(float(i)+n)/12.))*max(0.,1.-dot(r-hd*x,r-hd*x)/(R*R))*exp(-x*.11);}c+=vec3(1.,.93,.78)*hs*s*(b-a)/12.;}}
     gl_FragColor=vec4(c,1.);}`, { ...uH, lp: { value: LP }, dn: { value: V3() }, hp: { value: V3() }, hd: { value: V3() }, hs: { value: 0 } });
   const mak = sm(up.fragmentShader.replace('varying vec2 u;\n', ''), { t: { value: null }, p: { value: new T.Vector2() } }), B = [], v1 = V3(), v2 = V3(); let lmp = [], lk = 0;
+  // priemer širokého okolia: odčíta sa, aby ostali len samotné lúče a nie mliečny závoj
+  function priemer(t) { for (const i of [2, 3, 4]) { mak.uniforms.t.value = t.texture; mak.uniforms.p.value.set(1.5 / t.width, 1.5 / t.height); pass(mak, L[i]); t = L[i] } mak.uniforms.t.value = t.texture; mak.uniforms.p.value.set(1 / t.width, 1 / t.height); pass(mak, L[3]); spoj.uniforms.vn.value = L[3].texture }
   function vzduch() {
-    const o = TOD[tod], um = spoj.uniforms, a = B[0], b = B[1]; if (!ultra()) return; um.vs.value = 0;
+    const o = doba(tod), um = spoj.uniforms, a = B[0], b = B[1]; if (!ultra()) return; um.vs.value = 0;
     if (o.lu) {
-      v1.copy(sun.d).transformDirection(cam.matrixWorldInverse); const e = cam.projectionMatrix.elements, w = -v1.z; if (w < .12) return;
-      const x = (v1.x * e[0] / w - e[8]) * .5 + .5, y = (v1.y * e[5] / w - e[9]) * .5 + .5, m = Math.max(Math.abs(x - .5), Math.abs(y - .5)), k = o.lu * cl((w - .12) * 4) * cl((1.05 - m) * 3); if (k < .01) return;
+      v1.copy(sun.d).transformDirection(cam.matrixWorldInverse); const e = cam.projectionMatrix.elements, w = -v1.z;
+      if (UL.ST.lc && sun.shadow.map) {
+        const s = lur.uniforms; if (w < -.45) return; uL.sd.value.copy(v1); uL.sm.value = sun.shadow.map.texture; uL.vm.value.multiplyMatrices(sun.shadow.matrix, cam.matrixWorld); pass(lup, a);
+        s.t.value = a.texture; s.sl.value.set((v1.x * e[0] - w * e[8]) * .5 + w * .5, (v1.y * e[5] - w * e[9]) * .5 + w * .5, w); s.px.value.set(1 / a.width, 1 / a.height); pass(lur, b); priemer(b); um.vt.value = b.texture; um.vz.value = 2; um.vp.value.set(1 / b.width, 1 / b.height); um.vk.value.copy(sun.color).multiplyScalar(o.lc); um.vs.value = 1; return;
+      }
+      if (w < .12) return; const x = (v1.x * e[0] / w - e[8]) * .5 + .5, y = (v1.y * e[5] / w - e[9]) * .5 + .5, m = Math.max(Math.abs(x - .5), Math.abs(y - .5)), k = o.lu * cl((w - .12) * 4) * cl((1.05 - m) * 3); if (k < .01) return;
       uS.sl.value.set(x, y); luc.uniforms.t.value = rt.texture; luc.uniforms.px.value.set(1.2 / rt.width, 1.2 / rt.height); luc.uniforms.as.value = rt.width / rt.height; pass(luc, a);
       luv.uniforms.t.value = a.texture; luv.uniforms.k.value = .095; luv.uniforms.z.value = .1; pass(luv, b); luv.uniforms.t.value = b.texture; luv.uniforms.k.value = .012; luv.uniforms.z.value = 0; pass(luv, a);
-      um.vs.value = k; um.vz.value = 1; um.vt.value = a.texture; return;
+      priemer(a); um.vk.value.setRGB(1, 1, 1); um.vs.value = k * .5; um.vz.value = 1; um.vt.value = a.texture; return;
     }
     if (!o.night || mode === 'load') { for (const w of UL.U.uLa.value) w.w = 0; return } const c = cam.position, u = kuz.uniforms;
     if (lk++ % 12 === 0) { lmp = []; for (const h of SV.chunks.values()) if (h.lmp && Math.abs(h.x - c.x) < 330 && Math.abs(h.z - c.z) < 330) for (const q of h.lmp) { const d = Math.hypot(q[0] - c.x, q[1] - c.z); if (d < 75) lmp.push([d, q[0] + Math.cos(q[2]) * 1.7, SV.hAt(q[0], q[1]) + 7.4, q[1] - Math.sin(q[2]) * 1.7]) } lmp.sort((a, b) => a[0] - b[0]); lmp.length = Math.min(lmp.length, NL) }
     for (let i = 0; i < NL; i++) { const q = lmp[i], w = UL.U.uLa.value[i]; if (!q) { LP[i].w = w.w = 0; continue } v1.set(q[1], q[2], q[3]); const d = v1.distanceTo(c); v1.applyMatrix4(cam.matrixWorldInverse); LP[i].set(v1.x, v1.y, v1.z, .095 * cl((68 - d) / 25)); w.set(q[1], q[2], q[3], cl((68 - d) / 25)) }
-    u.dn.value.set(0, -1, 0).transformDirection(cam.matrixWorldInverse); const hs = car ? car.sp.intensity / 4.5 * (view === 1 && mode === 'drive' ? .02 : .065) : 0; u.hs.value = hs; if (hs) { car.sp.getWorldPosition(v1); car.sp.target.getWorldPosition(v2); u.hd.value.copy(v2).sub(v1).normalize().transformDirection(cam.matrixWorldInverse); u.hp.value.copy(v1).applyMatrix4(cam.matrixWorldInverse) }
+    u.dn.value.set(0, -1, 0).transformDirection(cam.matrixWorldInverse); const hs = car && lije() ? car.sp.intensity / 4.5 * (view === 1 && mode === 'drive' ? .003 : .006) : 0;      /* lúč vo vzduchu vidno len v daždi, a aj to slabo */ u.hs.value = hs; if (hs) { car.sp.getWorldPosition(v1); car.sp.target.getWorldPosition(v2); u.hd.value.copy(v2).sub(v1).normalize().transformDirection(cam.matrixWorldInverse); u.hp.value.copy(v1).applyMatrix4(cam.matrixWorldInverse) }
     if (!hs && !lmp.length) return; pass(kuz, a); mak.uniforms.t.value = a.texture; mak.uniforms.p.value.set(1 / a.width, 1 / a.height); pass(mak, b); um.vs.value = 1; um.vz.value = 0; um.vt.value = b.texture;
   }
   // Ultra: zatienenie kútov a svetlo vo vzduchu sa pridajú ešte pred vyhladením, aby sa vyhladili tiež
-  const spoj = sm(`uniform sampler2D t,vt;uniform float vs,vz;
-  ${HL}uniform sampler2D ao;uniform vec2 ap;
+  const spoj = sm(`uniform sampler2D t,vt,vn;uniform float vs,vz;uniform vec2 vp;uniform vec3 vk;
+  ${HL}
+  // lúče do plného rozlíšenia: každý list dostane len svetlo zo svojej vzdialenosti, preto mu ostane kontrast
+  vec3 luce(){float z=Z(u);vec3 v=vec3(0.);if(vz<1.5)v=max(texture2D(vt,u).rgb-texture2D(vn,u).rgb*.9,0.)*smoothstep(8.,60.,z);else{
+    vec2 g=u/vp-.5,f=fract(g),o=(floor(g)+.5)*vp;float s=0.,w=0.;z=min(z,110.);for(int i=0;i<4;i++){vec2 j=vec2(mod(float(i),2.),float(i/2)),h=mix(1.-f,f,j);vec4 q=textureLod(vt,o+j*vp,0.);float k=h.x*h.y*max(.002,1.-abs(min(q.a,110.)-z)/(z*.12+.5))+1e-5;s+=q.r*k;w+=k;}
+    vec2 m=texture2D(vn,u).rg;s=max(0.,s/w-m.r*.72)*smoothstep(.06,.3,m.g);v=vk*s*1.25/(1.+s);}return v;}
+uniform sampler2D ao;uniform vec2 ap;
   // do plného rozlíšenia: zo štyroch susedov platia len tí v rovnakej vzdialenosti
   float zat(vec3 c,float al){float z=Z(u);if(z>${AOM}.||ap.x<=0.)return 1.;vec2 g=u/ap-.5,f=fract(g),o=(floor(g)+.5)*ap;float e=1./(z*.03+z*z*.0012+.01),s=0.,w=0.;
   for(int i=0;i<4;i++){vec2 j=vec2(mod(float(i),2.),float(i/2)),q=textureLod(ao,o+j*ap,0.).rg,h=mix(1.-f,f,j);float k=h.x*h.y*max(.002,1.-abs(q.g-z)*e);s+=q.r*k;w+=k;}
   // svetlé plochy, dym a žiara (alfa nad 1) sa nestmavujú
   return mix(1.,s/w,(1.-.6*smoothstep(.35,1.6,dot(c,vec3(.33))))*clamp(2.-al,0.,1.));}
-  void main(){vec4 c=textureLod(t,u,0.);c.rgb*=zat(c.rgb,c.a);if(vs>0.)c.rgb+=texture2D(vt,u).rgb*vs*mix(1.,smoothstep(2.,16.,Z(u)),vz);gl_FragColor=vec4(min(c.rgb,vec3(200.)),1.);}`, { ...uH, t: { value: null }, ao: { value: null }, ap: { value: new T.Vector2() }, vt: { value: null }, vs: { value: 0 }, vz: { value: 0 } });
+  void main(){vec4 c=textureLod(t,u,0.);c.rgb*=zat(c.rgb,c.a);if(vs>0.)c.rgb+=(vz>.5?luce():texture2D(vt,u).rgb)*vs;
+  // neplatný bod (NaN, Inf) bude čierny; test bitov prekladač nevynechá
+  if(any(equal(floatBitsToUint(c.rgb)&uvec3(0x7f800000u),uvec3(0x7f800000u))))c.rgb=vec3(0.);gl_FragColor=vec4(min(c.rgb,vec3(200.)),1.);}`, { ...uH, t: { value: null }, ao: { value: null }, ap: { value: new T.Vector2() }, vt: { value: null }, vs: { value: 0 }, vz: { value: 0 }, vn: { value: null }, vp: { value: new T.Vector2() }, vk: { value: new T.Color(1, 1, 1) } });
   // Vyhladenie v čase: obraz sa každú snímku posunie o zlomok bodu a pripočíta k predošlému, prenesenému na nové miesto. Autá sa prenášajú podľa vlastného pohybu.
   const NA = 8, M8 = () => Array.from({ length: NA }, () => new T.Matrix4()), D = [], uV = { t: { value: null }, h: { value: null }, mr: { value: new T.Matrix4() }, ma: { value: M8() }, mb: { value: M8() }, nb: { value: 0 }, hs: { value: 0 }, px: { value: new T.Vector2() }, jt: { value: new T.Vector2() } };
   const taa = sm(HL + `uniform sampler2D t,h;uniform mat4 mr,ma[${NA}],mb[${NA}];uniform int nb;uniform float hs;uniform vec2 px,jt;
@@ -181,9 +234,11 @@ function makeComp() {
   // Rozmazanie pohybom: každý bod sa rozmaže po dráhe, ktorú prejde za čas otvorenej uzávierky filmovej kamery (24 obrázkov, 180 stupňov = 1/48 s), preto je rovnaké pri každej rýchlosti kreslenia.
   // po = pohyb (polovica dráhy) a vzdialenosť v polovičnom rozlíšení, naj = najväčší pohyb v štvorci obrazu, oko = najväčší aj zo susedných štvorcov. Vlastné auto ostáva ostré.
   const uP = { ...uV, ek: { value: 1 }, li: { value: 40 }, vl: { value: 0 } }, POH = HL + `uniform mat4 mr,ma[${NA}],mb[${NA}];uniform int nb;uniform vec2 px,jt;uniform float ek,li,vl;
-  vec4 poh(vec2 q){float s=0.,z0=textureLod(d,q,0.).x,z=pz.y/(z0*2.-1.+pz.x);vec4 p=mr*vec4(vec3(q,z0)*2.-1.,1.);
-    if(z<120.){vec4 w=vec4((q*2.-1.+pj.zw)*pj.xy*z,-z,1.);for(int i=0;i<${NA};i++){if(i>=nb)break;vec3 l=abs((mb[i]*w).xyz);if(max(l.x,max(l.y,l.z))<1.){if(i==0)s=vl;p=ma[i]*w;break;}}}
-    vec2 v=(q-p.xy/max(p.w,1e-4)*.5-.5-jt)*ek*step(1e-4,p.w)*(1.-s);float l=length(v/px);return vec4(v*min(1.,li/max(l,1e-4)),min(z,6e4),s);}`;
+  vec4 poh(vec2 q){float s=0.,ce=0.,z0=textureLod(d,q,0.).x,z=pz.y/(z0*2.-1.+pz.x);vec4 p=mr*vec4(vec3(q,z0)*2.-1.,1.);
+    if(z<120.){vec4 w=vec4((q*2.-1.+pj.zw)*pj.xy*z,-z,1.);for(int i=0;i<${NA};i++){if(i>=nb)break;vec3 l=abs((mb[i]*w).xyz);if(max(l.x,max(l.y,l.z))<1.){if(i==0)s=vl;p=ma[i]*w;ce=0.;break;}
+      // cesta (výška kolies vlastného auta) sa rozmazáva len napoly, aby v nej ostala kresba
+      if(i==0)ce=vl*smoothstep(.6,.3,abs((mb[0]*w).y+1.)/(1.+z*.05));}}
+    vec2 v=(q-p.xy/max(p.w,1e-4)*.5-.5-jt)*ek*step(1e-4,p.w)*(1.-s)*(1.-.5*ce);float l=length(v/px);return vec4(v*min(1.,li/max(l,1e-4)),min(z,6e4),s);}`;
   const po = sm(POH + 'void main(){gl_FragColor=poh(u);}', { ...uH, ...uP });
   const naj = sm('uniform sampler2D t;uniform vec2 p,as;void main(){vec2 m=vec2(0.);float k=0.;for(int j=0;j<8;j++)for(int i=0;i<8;i++){vec2 v=textureLod(t,u+((vec2(i,j)+.5)/8.-.5)*p,0.).xy,a=v*as;float l=dot(a,a);if(l>k){k=l;m=v;}}gl_FragColor=vec4(m,0.,1.);}', { t: { value: null }, p: { value: new T.Vector2() }, as: { value: new T.Vector2(1, 1) } });
   const oko = sm('uniform sampler2D t;uniform vec2 p,as;void main(){vec2 m=vec2(0.);float k=0.;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 v=textureLod(t,u+vec2(i,j)*p,0.).xy,a=v*as;float l=dot(a,a);if(l>k){k=l;m=v;}}gl_FragColor=vec4(m,0.,1.);}', naj.uniforms);
@@ -211,11 +266,17 @@ function makeComp() {
   #endif
   if(sp>.01){float w=1.;for(int i=1;i<6;i++){vec2 q=u-d*r*sp*float(i)*.03;c+=texture2D(t,q).rgb;w+=1.;}c/=w;}
   #ifdef KUT
-  c+=texture2D(b,u).rgb*.07;c*=1.1;
+  c+=texture2D(b,u).rgb*.085;c*=1.1;
   #else
   c+=texture2D(b,u).rgb*.12;
   #endif
-  c*=ex;c=ac(c);float l=dot(c,vec3(.2126,.7152,.0722));c=clamp(mix(vec3(l),c,sy),0.,1.);c=pow(c,vec3(1./2.2));l=pow(l,1./2.2);c*=mix(ti,vec3(1.),smoothstep(0.,.55,l))*mix(vec3(1.),sv,smoothstep(.35,.95,l));c=min(c,1.);c=mix(c,c*c*(3.-2.*c),ko);c*=1.-r*.55;
+  c*=ex;c=ac(c);float l=dot(c,vec3(.2126,.7152,.0722));c=clamp(mix(vec3(l),c,sy),0.,1.);c=pow(c,vec3(1./2.2));l=pow(l,1./2.2);c*=mix(ti,vec3(1.),smoothstep(0.,.55,l))*mix(vec3(1.),sv,smoothstep(.35,.95,l));c=min(c,1.);c=mix(c,c*c*(3.-2.*c),ko);
+  #ifdef KUT
+  // film: chladnejšie tiene, teplé svetlá (modrá obloha ostane modrá), tiene nikdy celkom čierne, len jemne tmavšie rohy
+  c*=mix(vec3(.965,1.,1.05),vec3(1.),smoothstep(0.,.42,l))*mix(vec3(1.),vec3(1.02,1.,.945),smoothstep(.5,1.,l)*(1.-smoothstep(0.,.12,c.b-c.r)));c=mix(vec3(.016,.019,.024),vec3(.995),min(c,1.))*(1.-r*.26);
+  #else
+  c*=1.-r*.55;
+  #endif
   
   #ifdef KUT
   c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;
@@ -235,20 +296,23 @@ function makeComp() {
     for (const { o, s, k } of K) { const h = (s.H || 1.6) + .1, t = o.matrixWorld, q = minule.get(k); if (q && n < NA && q.n === sni - 1 && Math.abs(q.m.elements[12] - t.elements[12]) + Math.abs(q.m.elements[14] - t.elements[14]) < 6) { if (k === car) vlast = 1; m1.copy(t).invert().multiply(w); uV.ma.value[n].multiplyMatrices(pP, q.m).multiply(m1); uV.mb.value[n++].makeScale(2 / (s.W + .4), 2 / h, 2 / (s.L + .3)).multiply(m2.makeTranslation(0, -h / 2 - .03, 0)).multiply(m1) } if (q) { q.m.copy(t); q.n = sni } else minule.set(k, { m: t.clone(), n: sni }) }
     uV.nb.value = n; uV.t.value = D[0].texture; uV.h.value = D[1 + (sni & 1)].texture; const f = D[2 - (sni & 1)]; pass(taa, f); uV.hs.value = 1; cam.projectionMatrix.copy(PM); cam.projectionMatrixInverse.copy(PM).invert(); pP.multiplyMatrices(PM, cam.matrixWorldInverse); pC.copy(cam.position); return f;
   }
+  const kopia = sm('uniform sampler2D t;void main(){gl_FragColor=texture2D(t,u);}', { t: { value: null } });
   const L = [], A = []; const pass = (m, to, clr = true) => { q.material = m; R.autoClear = clr; R.setRenderTarget(to); R.render(s, c); R.autoClear = true };
-  comp = { mat, size() { rt?.depthTexture?.dispose(); rt?.dispose(); L.splice(0).forEach(r => r.dispose()); A.splice(0).forEach(r => r.dispose()); G.splice(0).forEach(r => r.dispose()); B.splice(0).forEach(r => r.dispose()); C.splice(0).forEach(r => r.dispose()); SV.VODA.on.value = UL.U.uObP.value.z = 0; UL.U.uOb.value = SV.VODA.px.value = uH.d.value = spoj.uniforms.ao.value = spoj.uniforms.vt.value = null; D.splice(0).forEach(r => r.dispose()); uV.hs.value = 0; const w = Math.max(2, W * scale | 0), h = Math.max(2, H * scale | 0); rt = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: qual === 1 ? 4 : 0, stencilBuffer: true });
+  comp = { mat, size() { UL.U.uFb.value = Math.log2(scale) - .3; rt?.depthTexture?.dispose(); rt?.dispose(); L.splice(0).forEach(r => r.dispose()); A.splice(0).forEach(r => r.dispose()); G.splice(0).forEach(r => r.dispose()); B.splice(0).forEach(r => r.dispose()); C.splice(0).forEach(r => r.dispose()); SV.VODA.on.value = UL.U.uObP.value.z = 0; UL.U.uOb.value = SV.VODA.px.value = uH.d.value = spoj.uniforms.ao.value = spoj.uniforms.vt.value = null; D.splice(0).forEach(r => r.dispose()); uV.hs.value = 0; const w = Math.max(2, W * scale | 0), h = Math.max(2, H * scale | 0); rt = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: qual === 1 ? 4 : 0, stencilBuffer: true });
       const u2 = ultra(); if (u2) { for (let i = 0; i < 3; i++) D.push(new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, depthBuffer: false })); mat.uniforms.ap.value.set(1 / w, 1 / h); uV.px.value.set(1 / w, 1 / h); rt.depthTexture = new T.DepthTexture(w, h, T.UnsignedInt248Type); rt.depthTexture.format = T.DepthStencilFormat; for (let i = 0; i < 2; i++) A.push(new T.WebGLRenderTarget(w + 1 >> 1, h + 1 >> 1, { type: T.HalfFloatType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter })); C.push(new T.WebGLRenderTarget(Math.max(1, w >> 1), Math.max(1, h >> 1), { type: T.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter })); for (let i = 0; i < 2; i++) B.push(new T.WebGLRenderTarget(Math.max(1, w >> 2), Math.max(1, h >> 2), { type: T.HalfFloatType, depthBuffer: false })) } if (u2 && poRoz) { const g = (a, b, o) => G.push(new T.WebGLRenderTarget(Math.max(1, a | 0), Math.max(1, b | 0), { type: T.HalfFloatType, depthBuffer: false, ...o })), N = { minFilter: T.NearestFilter, magFilter: T.NearestFilter }; g(w, h); g(w, h); g((w + 1) / 2, (h + 1) / 2, N); g(32 * w / h, 32, N); g(32 * w / h, 32, N) } if (!!mat.defines.KUT !== u2) { if (u2) mat.defines.KUT = 1; else delete mat.defines.KUT; mat.needsUpdate = true }
       for (let i = 1; i < 6; i++) L.push(new T.WebGLRenderTarget(Math.max(1, w >> i), Math.max(1, h >> i), { type: T.HalfFloatType, depthBuffer: false })) },
     // shadery, ktoré by sa inak pripravovali až počas jazdy (domy, strechy, kríky, odrazy, lúče) a obraz by pri tom zastal
     priprav() {
       const g = new T.BoxGeometry(), k = new T.InstancedMesh(g, SV.mats.veg, 1), o = [new T.Mesh(g, SV.mats.w0), new T.Mesh(g, SV.mats.roof), k]; k.setColorAt(0, new T.Color(1, 1, 1)); scene.add(...o); R.setRenderTarget(rt); R.compile(scene, cam); scene.remove(...o);
-      R.setRenderTarget(L[0]); for (const m of ultra() ? [kut, roz, kop, luc, luv, kuz, mak, spoj, taa, ...(poRoz ? [po, naj, oko, pohyb] : [])] : []) { q.material = m; R.compile(s, c) } R.setRenderTarget(null); g.dispose(); k.dispose();
+      R.setRenderTarget(L[0]); for (const m of ultra() ? [kut, roz, kop, luc, luv, lup, lur, kuz, mak, spoj, taa, ...(poRoz ? [po, naj, oko, pohyb] : [])] : []) { q.material = m; R.compile(s, c) } R.setRenderTarget(null); g.dispose(); k.dispose();
     },
     render(speed, dt) { const u2 = ultra(); if (u2) chvenie(); R.setRenderTarget(rt); R.render(scene, cam);
       if (u2) { if (UL.ST.ao) { const a = A[0], b = A[1]; kut.uniforms.px.value.set(1 / rt.width, 1 / rt.height); pass(kut, a); roz.uniforms.t.value = a.texture; roz.uniforms.p.value.set(1 / a.width, 0); pass(roz, b); roz.uniforms.t.value = b.texture; roz.uniforms.p.value.set(0, 1 / a.height); pass(roz, a); spoj.uniforms.ao.value = a.texture; spoj.uniforms.ap.value.set(1 / a.width, 1 / a.height) } else spoj.uniforms.ap.value.set(0, 0) } vzduch(); odraz();
-      const fin = u2 ? rozmaz(vyhlad(), dt) : rt; let src = fin; for (let i = 0; i < L.length; i++) { down.uniforms.t.value = src.texture; down.uniforms.p.value.set(.5 / src.width * 2, .5 / src.height * 2); down.uniforms.th.value = i ? 0 : u2 ? 1.9 : 1.15; pass(down, L[i]); src = L[i] } for (let i = L.length - 1; i > 0; i--) { up.uniforms.t.value = L[i].texture; up.uniforms.p.value.set(1 / L[i].width, 1 / L[i].height); pass(up, L[i - 1], false) } mat.uniforms.t.value = fin.texture; mat.uniforms.b.value = L[0].texture; mat.uniforms.sp.value = calm || u2 ? 0 : speed; mat.uniforms.tm.value = performance.now() % 1e3; pass(mat, null) } };
+      let fin = u2 ? rozmaz(vyhlad(), dt) : rt;
+      // dážď sa kreslí až do hotového obrazu, aby ho vyhladenie v čase nezmazalo
+      if (lije()) { if (fin !== G[1]) { kopia.uniforms.t.value = fin.texture; pass(kopia, D[0]); fin = D[0] } UL.dazd.kresli(R, fin, cam, dt, uH, sun, car, lights ? car.sp.intensity * .0145 : 0) } let src = fin; for (let i = 0; i < L.length; i++) { down.uniforms.t.value = src.texture; down.uniforms.p.value.set(.5 / src.width * 2, .5 / src.height * 2); down.uniforms.ps.value.set(!i && u2 ? src.height / src.width / 1080 : 0, 1 / 1080); down.uniforms.th.value = i ? 0 : u2 ? 2.3 : 1.15; pass(down, L[i]); src = L[i] } for (let i = L.length - 1; i > 0; i--) { up.uniforms.t.value = L[i].texture; up.uniforms.p.value.set(1 / L[i].width, 1 / L[i].height); pass(up, L[i - 1], false) } mat.uniforms.t.value = fin.texture; mat.uniforms.b.value = L[0].texture; mat.uniforms.sp.value = calm || u2 ? 0 : speed; mat.uniforms.tm.value = performance.now() % 1e3; pass(mat, null) } };
 }
-function resize() { const pr = Math.min(devicePixelRatio, ultra() && UL.lv < 6 ? 2 : qual ? 1.5 : 1); UL.U.uPx.value = pr; W = innerWidth * pr | 0; H = innerHeight * pr | 0; R.setSize(W, H, false); comp.size(); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix() }
+function resize() { const pr = Math.min(devicePixelRatio, ultra() ? 2 : qual ? 1.5 : 1); UL.U.uPx.value = pr; W = innerWidth * pr | 0; H = innerHeight * pr | 0; R.setSize(W, H, false); comp.size(); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix() }
 
 // ---------- auto hráča ----------
 const P = { on: true, pl: true, x: 0, z: 0, y: 0, yaw: 0, vx: 0, vy: 0, r: 0, ax: 0, ay: 0, steer: 0, gear: 1, sh: 0, x01: .15, n: .13, fuel: 30, rev: false, fx: 0, fz: 1, v: 0, L: 4, W: 1.8, road: true, slip: 0, km: 0, bp: 0, br: 0, pt: 0, rl: 0, spin: 0, dirt: 0 };
@@ -257,7 +321,7 @@ const vyber = v => { const i = AUTA.SPEC.findIndex(s => s.id === (typeof v === '
 let ci = vyber(store.get('car', 'octRS')), col = store.get('col', null), passed = 0;
 function setCar(i, c) {
   ci = (i + AUTA.SPEC.length) % AUTA.SPEC.length; col = AUTA.SPEC[ci].farby.some(q => q[0] === c) ? c : AUTA.SPEC[ci].col; const s = AUTA.SPEC[ci]; if (car) { P.fuel *= s.tank / car.s.tank; scene.remove(car.root); car.root.traverse(o => { if (o.geometry) o.geometry.dispose() }) } else P.fuel = s.tank * .6;
-  if (!s.maj) majak(false); $('tmaj').hidden = !s.maj; car = AUTA.player(s, col, $('map')); car.wb = s.wx[0] - s.wx[1]; car.fw = s.j.fw; car.hc = s.j.hc; P.tb = 0; AUTA.nadSvetlo(car.root); UL.lakAuta(car); scene.add(car.root); P.L = s.L; P.W = s.W; P.gear = 1; P.zhas = false; car.pt.envMapIntensity = TOD[tod].amb; store.set('car', s.id); if (typeof ZVUK !== 'undefined') ZVUK.vyber(s.id, s.red); store.set('col', col); showView(); if (car.lod) { const c0 = car; AUTA.cakaj(s)?.then(M => { if (M && car === c0) { const f = P.fuel, g = P.gear; setCar(ci, col); P.fuel = f; P.gear = g; pose(0) } }) }
+  if (!s.maj) majak(false); $('tmaj').hidden = !s.maj; car = AUTA.player(s, col, $('map')); car.wb = s.wx[0] - s.wx[1]; car.fw = s.j.fw; car.hc = s.j.hc; P.tb = 0; AUTA.nadSvetlo(car.root); UL.lakAuta(car); scene.add(car.root); P.L = s.L; P.W = s.W; P.gear = 1; P.zhas = false; car.pt.envMapIntensity = doba(tod).amb; store.set('car', s.id); if (typeof ZVUK !== 'undefined') ZVUK.vyber(s.id, s.red); store.set('col', col); showView(); if (car.lod) { const c0 = car; AUTA.cakaj(s)?.then(M => { if (M && car === c0) { const f = P.fuel, g = P.gear; setCar(ci, col); P.fuel = f; P.gear = g; pose(0) } }) }
 }
 const paintCar = c => { col = c; AUTA.lak(car.pt, car.s, c); store.set('col', c) };
 // Prevodovka: 'a' automat, 'm' manuál. P.n = otáčky motora ako podiel červeného poľa, P.gear 0 = neutrál, P.rev = spiatočka
@@ -386,8 +450,16 @@ const fx = (() => {
     const hw = car.s.W * .055 + .03, nx = -dz / d * hw, nz = dx / d * hw, e = [x + nx, y, z + nz, x - nx, y, z - nz], s = o.e || [o.x + nx, o.y, o.z + nz, o.x - nx, o.y, o.z - nz], P3 = mg.attributes.position.array, C4 = mg.attributes.color.array, b = mi * 18, c = mi * 24, V = [s[0], s[1], s[2], e[0], e[1], e[2], s[3], s[4], s[5], s[3], s[4], s[5], e[0], e[1], e[2], e[3], e[4], e[5]], A = [o.k, k, o.k, o.k, k, k]; for (let j = 0; j < 18; j++) P3[b + j] = V[j]; for (let j = 0; j < 6; j++) { C4[c + j * 4] = C4[c + j * 4 + 1] = C4[c + j * 4 + 2] = 1; C4[c + j * 4 + 3] = A[j] * .62 }
     mi = (mi + 1) % M; mg.attributes.position.needsUpdate = mg.attributes.color.needsUpdate = true; pw[i] = { x, y, z, k, e };
   }
+  // Dážď: vodná hmla za zadnými kolesami hráča a blízkych áut
+  function spr(dt) {
+    const l = tod === 'noc' ? .035 : tod === 'vecer' ? .16 : .6, j = () => Math.random() - .5;
+    for (const c of [P, ...PREM.cars]) {
+      const hr = c === P, v = hr ? P.vx : c.v; if (!(v > 7) || hr && (!P.road || P.air > 0) || !hr && (!c.on || Math.abs(c.x - P.x) > 70 || Math.abs(c.z - P.z) > 70)) continue;
+      const k = cl((v - 7) / 22); c.spr = Math.min(4, (c.spr || 0) + dt * (hr ? 26 + 34 * k : 9 + 13 * k)); while (c.spr > 1) { c.spr--; const s = c.L * -.36, t = c.W * .4 * (Math.random() < .5 ? -1 : 1), w = v * .42; puff(c.x + c.fx * s - c.fz * t + j() * .2, c.y + .16, c.z + c.fz * s + c.fx * t + j() * .2, c.fx * w + j() * 1.4, c.fz * w + j() * 1.4, { l: .45 + Math.random() * .45, s: .4, g: 1.3 + 1.5 * k, a: .16 + .26 * k, c: [l, l * 1.03, l * 1.07] }) }
+    }
+  }
   function tick(dt) {
-    if (!pts) { if (!scene) return; init() } const s = car.s, S = P.fx, C = P.fz, v = Math.abs(P.vx), t = s.W * .43, on = mode === 'drive' && !(P.air > 0), li = TOD[tod].night ? .13 : tod === 'vecer' ? .5 : .72;
+    if (!pts) { if (!scene) return; init() } const s = car.s, S = P.fx, C = P.fz, v = Math.abs(P.vx), t = s.W * .43, on = mode === 'drive' && !(P.air > 0), li = TOD[tod].night ? .13 : tod === 'vecer' ? .5 : .72; if (lije()) spr(dt);
     car.wh.forEach((w, i) => {
       const k = on ? (w.front ? P.sF : P.sR) || 0 : 0, x = P.x + S * w.x - C * w.z * t, z = P.z + C * w.x + S * w.z * t, y = P.y - Math.sin(-P.pt) * w.x + .02; mark(i, x, y, z, P.road ? k : 0);
       const du = !P.road && on && v > 5 ? cl((v - 4) / 14) : 0; ac[i] += dt * (P.road ? (k > .3 ? k * (P.burn > 0 ? 34 : 24) : 0) : du * (w.front ? 5 : 13)); while (ac[i] > 1) { ac[i]--; const wx = (S * P.vx + C * P.vy) * .22, wz = (C * P.vx - S * P.vy) * .22, bk = P.burn > 0 ? -1.6 : 0, j = () => (Math.random() - .5); P.road ? puff(x + j() * .2 - S * .15, P.y + .18, z + j() * .2 - C * .15, wx + S * bk + j() * .9, wz + C * bk + j() * .9, { l: 1.1 + Math.random() * .9, s: .5, g: 1.9 + (P.burn || 0) * .9, a: .32 + .3 * k, c: [li, li, li * 1.02] }) : puff(x + j() * .3, P.y + .15, z + j() * .3, wx + j(), wz + j(), { l: .9 + Math.random() * .6, s: .45, g: 1.7, a: .28 * du, c: [li * .58, li * .47, li * .33] }) }
@@ -410,18 +482,20 @@ const update3 = (ms, dt = 0) => { const q = SV.update(P.x, P.z, cam, ultra() ? m
 let cy = 0, orb = 0, orbP = 0, orbT = 0, dragging = false, menuA = 0, menuT = 0, menuK = '', menuU = .68;
 const qF = new T.Quaternion().setFromAxisAngle(V3(0, 1, 0), Math.PI), qT = new T.Quaternion(), eu = new T.Euler(0, 0, 0, 'YXZ');
 function showView() { const in1 = view === 1 && mode === 'drive'; for (const c of car.cab) c.visible = !in1; car.co.visible = in1; cam.near = in1 ? .07 : .3; cam.updateProjectionMatrix(); document.body.classList.toggle('in', in1); $('bview').textContent = view ? 'Za auto' : 'Do auta' }
+let kv = 0, ky = 0; // Ultra: vyhladená rýchlosť a výška kamery
 function camera(dt) {
-  shake *= Math.exp(-dt * 4); const sh = calm ? 0 : shake, v = Math.abs(P.vx);
+  shake *= Math.exp(-dt * 4); const u = ultra() && !calm, sh = calm || u ? 0 : shake, v = Math.abs(P.vx), rf = u ? cl((v - 20) / 50) : 0; kv += (v - kv) * (1 - Math.exp(-dt * 1.6));
   if (mode !== 'drive') {
     menuT += dt * (calm ? 0 : .22); const na = freeA < .9, sw = na ? .14 : .34, uh = na ? .42 : .68, da = q => Math.max(car.s.L * 1.2 + .4, (car.s.L * .5 * Math.abs(Math.sin(q)) + car.s.W * .5 * Math.abs(Math.cos(q))) * 1.16 / (.384 * freeA) + car.s.L * .42 * Math.abs(Math.cos(q)) + .3);
     // strana, z ktorej na auto nezacláňa dom ani strom pri kamere
     const kl = [car.s.id, P.x | 0, P.z | 0, na].join(); if (menuK !== kl) { menuK = kl; let bn = 1e9; for (const u of [uh, -uh, uh * .6, -uh * .6, uh * 1.5, -uh * 1.5, uh * 2.6, -uh * 2.6]) { let n = 0; for (const e of [-1, 0, 1]) { const q = P.yaw + menuA + u + e * sw, d = da(menuA + u + e * sw); for (let t = car.s.W; t < d + .5; t += 1) { const X = P.x + Math.sin(q) * t, Z = P.z + Math.cos(q) * t; if (SV.solid(X, Z, .4, P.y)) n += 3; else if (t > d * .55 && SV.solid(X, Z, 3, P.y)) n++ } } if (n < bn) { bn = n; menuU = u } if (!n) break } }
     const q = menuA + menuU + sw * Math.sin(menuT), a = P.yaw + q, d = da(q), x = P.x + Math.sin(a) * d, z = P.z + Math.cos(a) * d; cam.position.set(x, Math.max(P.y + 1.35, SV.hAt(x, z) + .7), z); cam.fov = 42; cam.lookAt(P.x, P.y + (car.s.H > 1.7 ? car.s.H * .4 : .62), P.z); cam.updateProjectionMatrix(); return }
   if (!dragging && (orbT -= dt) < 0) { orb *= Math.exp(-dt * 4); orbP *= Math.exp(-dt * 4) }
-  if (view === 1) { car.root.updateMatrixWorld(); cam.position.copy(car.body.localToWorld(car.eye.clone())); cam.position.y += (Math.random() - .5) * sh * .08; eu.set(-.035 + (car.s.vnu?.sk || 0) + orbP, orb + P.steer * .22, 0); cam.quaternion.setFromRotationMatrix(car.body.matrixWorld).multiply(qF).multiply(qT.setFromEuler(eu)); cam.fov = cam.aspect < 1 ? 84 : 66 + cl(v / 70) * 6 }
+  if (view === 1) { car.root.updateMatrixWorld(); cam.position.copy(car.body.localToWorld(car.eye.clone())); cam.position.y += (Math.random() - .5) * sh * .08; eu.set(-.035 + (car.s.vnu?.sk || 0) + orbP, orb + P.steer * .22, 0); cam.quaternion.setFromRotationMatrix(car.body.matrixWorld).multiply(qF).multiply(qT.setFromEuler(eu)); cam.fov = cam.aspect < 1 ? 84 : 66 + cl(v / 70) * 6 + rf * 3 }
   else {
-    const vyaw = v > 5 && P.vx > 0 ? P.yaw + Math.atan2(P.vy, P.vx) * .55 : P.yaw; let d = Math.atan2(Math.sin(vyaw - cy), Math.cos(vyaw - cy)); cy += d * (1 - Math.exp(-dt * (3 + v * .12))); const D = car.s.L * .5 + (car.s.big ? 7.5 : car.s.H > 2.2 ? 5.6 : 4.5) + cl(v / 60) * 1.1 + (cam.aspect < 1 ? 1.6 : 0), a = cy + orb + (keys.KeyV ? Math.PI : 0), h = (car.s.H > 2.2 ? car.s.H + 1.1 : car.s.H * .55 + 1.3) + orbP * 5, x = P.x - Math.sin(a) * D, z = P.z - Math.cos(a) * D;
-    cam.position.set(x + (Math.random() - .5) * sh * .3, Math.max(P.y + h - Math.sin(P.pt) * D * .8, SV.hAt(x, z) + .7) + (Math.random() - .5) * sh * .3, z); cam.lookAt(P.x + Math.sin(a) * 2, P.y + car.s.H * .72 + Math.sin(P.pt) * 2, P.z + Math.cos(a) * 2); cam.fov = 56 + cl(v / 75) * 17;
+    const vyaw = v > 5 && P.vx > 0 ? P.yaw + Math.atan2(P.vy, P.vx) * .55 : P.yaw; let d = Math.atan2(Math.sin(vyaw - cy), Math.cos(vyaw - cy)); cy += d * (1 - Math.exp(-dt * (u ? 2.4 + v * .09 : 3 + v * .12))); const D = car.s.L * .5 + (car.s.big ? 7.5 : car.s.H > 2.2 ? 5.6 : 4.5) + cl(v / 60) * 1.1 + (u ? cl((v - kv) * .16, -.5, 1.1) : 0) + (cam.aspect < 1 ? 1.6 : 0), a = cy + orb + (keys.KeyV ? Math.PI : 0), h = (car.s.H > 2.2 ? car.s.H + 1.1 : car.s.H * .55 + 1.3) + orbP * 5, x = P.x - Math.sin(a) * D, z = P.z - Math.cos(a) * D;
+    const vy = P.y + h - Math.sin(P.pt) * D * .8; ky = !u || Math.abs(vy - ky) > 2.5 ? vy : ky + (vy - ky) * (1 - Math.exp(-dt * 9));
+    cam.position.set(x + (Math.random() - .5) * sh * .3, Math.max(ky, SV.hAt(x, z) + .7) + (Math.random() - .5) * sh * .3, z); cam.lookAt(P.x + Math.sin(a) * 2, P.y + car.s.H * .72 + Math.sin(P.pt) * 2, P.z + Math.cos(a) * 2); cam.fov = 56 + cl(v / 75) * 17 + rf * 5;
   }
   cam.updateProjectionMatrix();
 }
@@ -515,9 +589,9 @@ function znacky() { if (!ZN_AUTA.size) { const Z = [...new Set(AUTA.SPEC.map(s =
 const zober = i => { setCar(i); pose(0); offs() }, dalsie = o => { const L = [...znacky().values()].flat(); zober(L[(L.indexOf(ci) + o + L.length) % L.length]); sync() };
 function sync() {
   const s = AUTA.SPEC[ci]; $('cname').textContent = s.name; $('cinfo').textContent = s.info; const bar = (i, v) => $(i).style.width = cl(v) * 100 + '%'; const cis = (i, v, j) => { const e = document.createElement('small'); e.textContent = j; $(i).replaceChildren(v, e) }; cis('n1', s.kw, ' kW'); cis('n2', s.lim || s.g[s.g.length - 1], ' km/h'); $('n3').textContent = { F: 'predný', R: 'zadný', A: '4×4' }[s.drv]; bar('b2', Math.sqrt(s.kw / s.kg / .28)); bar('b3', (s.mu - .6) / .64); bar('b4', s.off ? .9 : s.drv === 'A' ? .5 : s.big ? .15 : .3); poslZn[s.zn] = ci; const zn = znacky(); chips('znacky', [...zn.keys()].map(z => [z, z]), s.zn, z => { if (z !== AUTA.SPEC[ci].zn) zober(poslZn[z] ?? zn.get(z)[0]) }); doStredu($('znacky'), $('znacky').querySelector('[aria-pressed=true]')); karty();
-  chips('cols', s.farby.map(q => [q[0], q[1], q[0]]), col, c => { paintCar(c); $('fname').textContent = s.farby.find(q => q[0] === c)[1] }); $('fname').textContent = (s.farby.find(q => q[0] === col) || ['', ''])[1]; const pl = SV.M.stopNames.map((n, i) => [i, STARTY[n] ? n + ', ' + STARTY[n][3] : n]).filter(q => !ZRUS.includes(SV.M.stopNames[q[0]])); if (started) pl.unshift([-1, 'Tu, kde stojím']); chips('places', pl, startK, k => { startK = k; if (k >= 0) goStop(k) }); [...$('places').children].forEach((b, i) => { const k = pl[i][0], t = document.createElement('span'); t.textContent = b.textContent; b.replaceChildren(t); if (k >= 0) b.style.backgroundImage = `url(obr/${['rajec', 'dolina', 'aphrodite', 'lucka', 'zilina'][k]}.webp)` }); chips('tods', [['den', 'Deň'], ['vecer', 'Podvečer'], ['noc', 'Noc']], tod, k => { setTod(k); store.set('tod', k) }); chips('views', [[0, 'Za autom'], [1, 'Z auta']], view, v => setView(v)); chips('quals', [[1, 'Krásna'], [0, 'Rýchla'], [2, 'Ultra']], qual, setQual); $('fpohyb').hidden = !ultra(); chips('pohyb', [[1, 'Zapnuté'], [0, 'Vypnuté']], poRoz, v => { poRoz = v; store.set('pohyb', v); comp.size() }); chips('prevs', [['a', 'Automat'], ['m', 'Manuál']], prevod, setPrevod); chips('snds', [[0, 'Zapnutý'], [1, 'Vypnutý']], store.get('mute', 0), v => { store.set('mute', v); snd.mute(v) }); $('go').textContent = started && startK === -1 ? 'Pokračovať' : 'Jazdiť';
+  chips('cols', s.farby.map(q => [q[0], q[1], q[0]]), col, c => { paintCar(c); $('fname').textContent = s.farby.find(q => q[0] === c)[1] }); $('fname').textContent = (s.farby.find(q => q[0] === col) || ['', ''])[1]; const pl = SV.M.stopNames.map((n, i) => [i, STARTY[n] ? n + ', ' + STARTY[n][3] : n]).filter(q => !ZRUS.includes(SV.M.stopNames[q[0]])); if (started) pl.unshift([-1, 'Tu, kde stojím']); chips('places', pl, startK, k => { startK = k; if (k >= 0) goStop(k) }); [...$('places').children].forEach((b, i) => { const k = pl[i][0], t = document.createElement('span'); t.textContent = b.textContent; b.replaceChildren(t); if (k >= 0) b.style.backgroundImage = `url(obr/${['rajec', 'dolina', 'aphrodite', 'lucka', 'zilina'][k]}.webp)` }); chips('tods', [['den', 'Deň'], ['vecer', 'Podvečer'], ['noc', 'Noc']], tod, k => { setTod(k); store.set('tod', k) }); chips('views', [[0, 'Za autom'], [1, 'Z auta']], view, v => setView(v)); chips('quals', [[1, 'Krásna'], [0, 'Rýchla'], [2, 'Ultra']], qual, setQual); $('fpocasie').hidden = $('fpohyb').hidden = !ultra(); chips('pocasie', [[0, 'Normálne'], [1, 'S dažďom']], prsi, v => { prsi = v; store.set('dazd', v); setTod(tod) }); chips('pohyb', [[1, 'Zapnuté'], [0, 'Vypnuté']], poRoz, v => { poRoz = v; store.set('pohyb', v); comp.size() }); chips('prevs', [['a', 'Automat'], ['m', 'Manuál']], prevod, setPrevod); chips('snds', [[0, 'Zapnutý'], [1, 'Vypnutý']], store.get('mute', 0), v => { store.set('mute', v); snd.mute(v) }); $('go').textContent = started && startK === -1 ? 'Pokračovať' : 'Jazdiť';
 }
-function setQual(q) { const u = ultra(); qual = q; store.set('q', q); tienMapa(); sun.shadow.map?.dispose(); sun.shadow.map = null; SV.dohlad(q); resize(); if (u !== ultra()) setTod(tod); if (ultra()) { UL.lakAuta(car); comp.priprav() } }
+function setQual(q) { const u = ultra(); qual = q; store.set('q', q); tienMapa(); sun.shadow.map?.dispose(); sun.shadow.map = null; SV.dohlad(q); if (ultra()) scale = Math.max(.8, scale); resize(); if (u !== ultra()) setTod(tod); if (ultra()) { UL.lakAuta(car); comp.priprav() } }
 function menu(o) { mode = o ? 'menu' : 'drive'; document.body.className = mode; snd.siren(P.sir && !o, view); if (o) { if (started) startK = -1; doHorn(false); for (const k in keys) keys[k] = false; cam.setViewOffset; sync(); $('go').focus({ preventScroll: true }) } else { if (!started || startK !== -1 || naposl !== car.s.id) snd.nastartuj(); naposl = car.s.id; started = true; snd.start(); snd.mute(store.get('mute', 0)); document.activeElement?.blur?.(); cy = P.yaw; orb = orbP = 0 } showView(); offs() }
 // auto v ponuke stojí v strede voľného miesta medzi panelmi
 let freeA = 1.5; function offs() { const w = innerWidth, h = innerHeight; if (mode === 'drive') { cam.clearViewOffset(); return } const q = i => $(i).getBoundingClientRect(), m = q('menu'); let x0 = 0, x1 = w, y1 = h; if (m.width > w * .95 && m.height > h * .95) { x0 = q('auto').right - 20; x1 = q('jazda').left; y1 = q('garaz').top + 30 } else if (m.width < w * .95) x1 = m.left; else y1 = m.top; freeA = Math.max(.42, (x1 - x0) / h); cam.setViewOffset(w, h, w / 2 - (x0 + x1) / 2, h / 2 - y1 / 2, w, h) }
@@ -528,12 +602,23 @@ let mir, mcam, last = 0, acc = 0, ft = 16, fc = 0; const sr = V3(), su = V3(), o
 // Ultra uberá najprv z efektov, až potom z rozlíšenia; pridáva opatrne, po neúspechu čaká dvojnásobne dlho
 let cak = 4, cakD = 8, hore = 0; function narocnost() {
   if (ft > 19.5 && UL.lv < 6) { if (hore) { cakD = Math.min(400, cakD * 2); hore = 0 } cak = cakD } else if (ft < 17.4 && UL.lv && scale >= 1) { if (--cak > 0) return 1; hore = 1; cak = cakD } else { hore = 0; return 0 }
-  const a = UL.lv, b = UL.uroven(a + (ft > 19.5 ? 1 : -1)); if (Math.max(a, b) === 6 && devicePixelRatio > 1.5) resize(); return 1;
+  UL.uroven(UL.lv + (ft > 19.5 ? 1 : -1)); return 1;
+}
+// Keď prehliadač stratí a obnoví grafiku, všetko, čo sa nahralo alebo nakreslilo len raz, treba pripraviť znova
+function obnova() { if (mode === 'load') { setTimeout(obnova, 500); return } UL.obnov(); sun.shadow.map?.dispose(); sun.shadow.map = null; comp.size(); setTod(tod); ft = 16; fc = 0 }
+// Poloha predných a zadných lámp druhu auta [dopredu, výška, od osi], odmeraná z jeho modelu; kým sa model nenačíta, platí odhad z rozmerov
+const LMP = new Map(), gv = V3();
+function lampy(o) {
+  let r = LMP.get(o.id); if (r) return r; const s = o.spec, w = o.W * .37, M = [1, 0, 2, 3].map(l => AUTA.BM[o.id + l]).find(m => m); r = s.big === 'truck' ? [[o.L / 2, .79, .92], [-o.L / 2, 1.22, o.W / 2 - .14]] : [[o.L / 2, s.hl ? s.hl[0] : .7, w], [-o.L / 2, s.tail ? s.tail - .06 : .95, w]]; if (!M) return r;
+  [['svetlo', 'drl'], ['cervene', 'brzda']].forEach((mt, j) => { const e = j ? -1 : 1, k = M.mier; let S = 0, x = 0, y = 0, z = 0; for (const c of M.casti) if (mt.includes(c.mt) && c.k !== 'koleso' && c.k !== 'strmen') for (let i = 0; i < c.I.length; i += 3) { const [a, b, d] = [0, 1, 2].map(n => { const v = c.I[i + n] * 3; return [c.q[v] * k * e, c.q[v + 1] * k, Math.abs(c.q[v + 2] * k)] }), Y = (a[1] + b[1] + d[1]) / 3, Z = (a[2] + b[2] + d[2]) / 3;
+    if (a[0] < o.L * .3 || Z < o.W * .2 || Y < .5 || Y > 1.6) continue;      // hmlovky a tretie brzdové svetlo sa nerátajú
+    const u = b.map((q, n) => q - a[n]), v = d.map((q, n) => q - a[n]), A = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]); S += A; x = Math.max(x, a[0]); y += A * Y; z += A * Z } if (S > 1e-4) r[j] = [x * e, y / S, z / S] });
+  LMP.set(o.id, r); return r;
 }
 function tick(now) {
   requestAnimationFrame(tick); const raw = now - last; last = now; const dt = cl(raw / 1000, .001, .05); if (raw < 200) ft += (raw - ft) * .04;
   if (fc > 149 && ultra() && document.hasFocus() && narocnost()) fc = 0;
-  if (++fc > 150 && document.hasFocus()) { fc = 0; const s = ft > 27 ? Math.max(.55, scale - .12) : ft < 17.5 && scale < 1 ? Math.min(1, scale + .06) : scale; if (s !== scale) { scale = s; comp.size() } }
+  if (++fc > 150 && document.hasFocus()) { fc = 0; const s = ft > 27 ? Math.max(ultra() ? .8 : .55, scale - .12) : ft < 17.5 && scale < 1 ? Math.min(1, scale + .06) : scale; if (s !== scale) { scale = s; comp.size() } }
   if (mode === 'drive' && !mapOn) { input(); const nr = SV.near(P.x, P.z); if (nr.w && nr.d < .4) P.lf = (P.lf || .15) + (SV.LIFT[nr.w.b] - .005 - (P.lf || .15)) * Math.min(1, dt * 3); P.road = nr.d < .4 || SV.nearP(P.x, P.z).d < 0; const n = Math.max(1, Math.ceil(dt * 120)); for (let i = 0; i < n; i++) step(dt / n, inp); collide() } else { P.vx *= 1 - dt * 4; if (mode !== 'drive') { P.vx = P.vy = P.r = 0; P.ax = P.ay = 0; P.thr = 0 } }
   pose(dt); fx.tick(mapOn ? 0 : dt); sigT = Math.max(0, sigT - dt); camera(dt); AUTA.kamera(cam); lampyLak(); PREM.update(mapOn ? 0 : dt, P, mode === 'drive' ? P.yaw : P.yaw + menuA + .6 + Math.PI, sigT, true); const vl = VLAK.update(mapOn ? 0 : dt, P, PREM.cars); update3(mode === 'drive' ? 4 : 9, dt); if (qual || tick.g++ % 3 === 0) SV.grassAt(P.x + P.fx * 14, P.z + P.fz * 14);
   // svetlá
@@ -541,8 +626,10 @@ function tick(now) {
   // slnko s tieňom okolo auta, bez chvenia hrán
   const d = sun.d, q = TS, tx = 2 * q / sun.shadow.mapSize.x; sr.set(d.z, 0, -d.x).normalize(); su.crossVectors(d, sr); const f = V3(P.x + Math.sin(cy) * (mode === 'drive' ? 34 : 0), P.y, P.z + Math.cos(cy) * (mode === 'drive' ? 34 : 0)), a = Math.round(f.dot(sr) / tx) * tx, b = Math.round(f.dot(su) / tx) * tx, c = f.dot(d); sun.target.position.set(0, 0, 0).addScaledVector(sr, a).addScaledVector(su, b).addScaledVector(d, c); sun.position.copy(sun.target.position).addScaledVector(d, 180); sun.target.updateMatrixWorld();
   // žiara svetiel premávky
-  const gpos = glows.geometry.attributes.position, gcol = glows.geometry.attributes.color; let k = 0; const put4 = (x, y, z, r, g, b2) => { if (k < gpos.count) { gpos.setXYZ(k, x - cam.position.x, y - cam.position.y, z - cam.position.z); gcol.setXYZ(k++, r, g, b2) } };
-  let nr = null; for (const o of PREM.cars) { if (!o.on) continue; const dx = cam.position.x - o.x, dz = cam.position.z - o.z, dd = Math.hypot(dx, dz) || 1; o.g.visible = dd > o.L / 2 + 1.2; const cs = (dx * o.fx + dz * o.fz) / dd, pd = Math.hypot(o.x - P.x, o.z - P.z); if (!nr || pd < nr.d) nr = { d: pd, v: o.v, c: cs > 0 ? -5 : 5 }; if (o.blk && bo && dd < 160) { const e = cs > 0 ? 1 : -1, s = e * (o.L / 2 + .04), y = o.y + (e < 0 && o.spec.tail ? o.spec.tail - .06 : o.spec.hl ? o.spec.hl[0] : .85), w = o.W * .37, i = (n1 ? .8 : .5) * Math.max(.25, Math.abs(cs)); for (const q of [1, 2]) if (o.blk & q) { const h = q === 1 ? -w : w; put4(o.x + o.fx * s - o.fz * h, y, o.z + o.fz * s + o.fx * h, i * 1.5, i * .55, .01) } } const F = o.flash > 0 && (o.flash * 1000 | 0) % 240 < 140; if (dd < 9 || !n1 && !F && (dd < 15 || dd > 420 || cs < .1 && !o.brOn)) continue; const e = cs > .1 ? 1 : cs < -.1 ? -1 : 0; if (!e) continue; const s = o.L / 2 + .15, w = o.W * .37, y = o.y + (o.spec.hl ? o.spec.hl[0] : .85), i = Math.abs(cs) ** 3 * (F ? 2.6 : n1 ? 1.2 : 2.1 * Math.min(1, (dd - 15) / 45));      /* cez deň svieti predpísané denné svetlo, inak by z diaľky zaniklo */ for (const h of [-w, w]) e > 0 ? put4(o.x + o.fx * s - o.fz * h, y, o.z + o.fz * s + o.fx * h, i, i * .92, i * .74) : put4(o.x - o.fx * s - o.fz * h, y + .1, o.z - o.fz * s + o.fx * h, n1 ? o.brOn ? 1.2 : .45 : i * .45, .02, .02) }
+  const gpos = glows.geometry.attributes.position, gcol = glows.geometry.attributes.color; let k = 0; const mk = lije() ? UL.dazd.svetla(P) : null; if (mk && n1) for (const h of [-1, 1]) mk(P.x - P.fx * P.L * .5 - P.fz * h * P.W * .37, P.y + car.s.tail, P.z - P.fz * P.L * .5 + P.fx * h * P.W * .37, P.brk > .05 ? 1 : .4, .015, .015); const hm = ultra() ? UL.U.uHz.value.y + UL.U.uHz.value.w : scene.fog.near;      /* hmla by rozsvietila aj čierne rohy obrázka, preto žiara slabne so vzdialenosťou sama */ const put4 = (x, y, z, r, g, b2) => { mk?.(x, y, z, r, g, b2); if (k < gpos.count) { x -= cam.position.x; y -= cam.position.y; z -= cam.position.z; const f = Math.exp(-Math.hypot(x, y, z) * hm); gpos.setXYZ(k, x, y, z); gcol.setXYZ(k++, r * f, g * f, b2 * f) } };
+  // bod na aute podľa jeho náklonu, posunutý kúsok ku kamere, aby ho kapota nezakryla a na obraze ostal presne na lampe
+  const naAute = (o, q, h, ...c) => { const v = gv.set(h * q[2], q[1], q[0]).applyQuaternion(o.g.quaternion).add(o.g.position), t = .4 / (v.distanceTo(cam.position) || 1); v.lerp(cam.position, Math.min(.5, t)); put4(v.x, v.y, v.z, ...c) };
+  let nr = null; for (const o of PREM.cars) { if (!o.on) continue; const dx = cam.position.x - o.x, dz = cam.position.z - o.z, dd = Math.hypot(dx, dz) || 1; o.g.visible = dd > o.L / 2 + 1.2; const cs = (dx * o.fx + dz * o.fz) / dd, pd = Math.hypot(o.x - P.x, o.z - P.z); if (!nr || pd < nr.d) nr = { d: pd, v: o.v, c: cs > 0 ? -5 : 5 }; if (o.blk && bo && dd < 160) { const e = cs > 0 ? 1 : -1, q2 = lampy(o)[e > 0 ? 0 : 1], i = (n1 ? .8 : .5) * Math.max(.25, Math.abs(cs)); for (const q of [1, 2]) if (o.blk & q) naAute(o, q2, q === 1 ? 1 : -1, i * 1.5, i * .55, .01) } const F = o.flash > 0 && (o.flash * 1000 | 0) % 240 < 140; if (dd < 9 || !n1 && !F && (dd < 15 || dd > 420 || cs < .1 && !o.brOn)) continue; const e = cs > .1 ? 1 : cs < -.1 ? -1 : 0; if (!e) continue; const q = lampy(o)[e > 0 ? 0 : 1], i = Math.abs(cs) ** 3 * (F ? 2.6 : n1 ? 1.2 : 2.1 * Math.min(1, (dd - 15) / 45));      /* cez deň svieti predpísané denné svetlo, inak by z diaľky zaniklo */ for (const h of [-1, 1]) e > 0 ? naAute(o, q, h, i, i * .92, i * .74) : naAute(o, q, h, n1 ? o.brOn ? 1.2 : .45 : i * .45, .02, .02) }
   VLAK.glow(put4, n1); if (vl && (!nr || vl.d < nr.d + 12)) nr = vl;
   if (blink && bo && view !== 1) { const h = (blink === 1 ? -1 : 1) * P.W * .37, cs = (cam.position.x - P.x) * P.fx + (cam.position.z - P.z) * P.fz > 0 ? 1 : -1, s = cs * (P.L / 2 + .02), i = n1 ? .8 : .5; put4(P.x + P.fx * s - P.fz * h, P.y + (cs > 0 ? car.s.hl[0] : car.s.tail - .06), P.z + P.fz * s + P.fx * h, i * 1.5, i * .55, .01) }
   // skryté majáky: strany sa striedajú dvojitým zábleskom
@@ -560,11 +647,11 @@ async function boot(st) {
   try {
     const r = await fetch('mapa.json'); if (!r.ok) throw new Error('mapa ' + r.status); const rd = r.body.getReader(), ch = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; ch.push(value); n += value.length; say(`Sťahujem mapu: ${(n / 1048576).toFixed(1).replace('.', ',')} MB`, Math.min(.6, n / 2234835 * .6)) }
     const data = JSON.parse(await new Blob(ch).text()); try { await Promise.all([document.fonts.load('800 20px Overpass', 'Žilina'), document.fonts.load('700 20px Overpass', 'Žilina')]) } catch { }
-    R = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' }); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.info.autoReset = true; scene = new T.Scene(); cam = new T.PerspectiveCamera(56, 1, .3, 9500);
+    R = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' }); cv.addEventListener('webglcontextrestored', obnova); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.info.autoReset = true; scene = new T.Scene(); cam = new T.PerspectiveCamera(56, 1, .3, 9500);
     sun = new T.DirectionalLight('#fff', 3); sun.castShadow = true; const sc = sun.shadow.camera; sc.left = sc.bottom = -TS; sc.right = sc.top = TS; sc.near = TN; sc.far = TF; tienMapa(); sun.shadow.normalBias = .05; scene.add(sun, sun.target);
     const sg = new T.SphereGeometry(1, 32, 24); sky = new T.Mesh(sg, skyMat(false)); sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky); skyEnv = new T.Mesh(sg, skyMat(true)); skyEnv.frustumCulled = false; skyM = sky.material; skyE = skyEnv.material; pmrem = new T.PMREMGenerator(R); makeComp();
-    const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.BufferAttribute(new Float32Array(720), 3)); gg.setAttribute('color', new T.BufferAttribute(new Float32Array(720), 3)); glows = new T.Points(gg, new T.PointsMaterial({ size: 1.15, vertexColors: true, blending: T.AdditiveBlending, transparent: true, depthWrite: false, map: SV.tex(64, 64, g => { const q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, '#fff'); q.addColorStop(.18, '#aaa'); q.addColorStop(1, '#000'); g.fillStyle = q; g.fillRect(0, 0, 64, 64) }) })); glows.frustumCulled = false; scene.add(glows);
-    await SV.load(scene, data, t => say(t, .68)); UL.init(R, scene, sun); if (touch) UL.uroven(4); SV.ultra(ultra()); UL.zapni(ultra()); Object.assign(SV.mats.pool, { blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor }); say('Staviam križovatky', .74); await new Promise(q => setTimeout(q, 20)); VLAK.init(scene); ZN.init(scene, !qual); SV.dohlad(qual); AUTA.init(); say('Leštím autá', .76); await AUTA.nacitaj(cl(ci, 0, AUTA.SPEC.length - 1), k => say('Leštím autá', .76 + .1 * k)); PREM.init(qual ? 42 : 20, scene); ci = cl(ci, 0, AUTA.SPEC.length - 1); setCar(ci, col); P.fuel = car.s.tank * .6;
+    const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.BufferAttribute(new Float32Array(720), 3)); gg.setAttribute('color', new T.BufferAttribute(new Float32Array(720), 3)); glows = new T.Points(gg, new T.PointsMaterial({ size: 1.15, vertexColors: true, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false, map: SV.tex(64, 64, g => { const q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, '#fff'); q.addColorStop(.18, '#aaa'); q.addColorStop(1, '#000'); g.fillStyle = q; g.fillRect(0, 0, 64, 64) }) })); glows.frustumCulled = false; scene.add(glows);
+    await SV.load(scene, data, t => say(t, .68)); UL.init(R, scene, sun); if (touch) UL.uroven(5); SV.ultra(ultra()); UL.zapni(ultra()); Object.assign(SV.mats.pool, { blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor }); say('Staviam križovatky', .74); await new Promise(q => setTimeout(q, 20)); VLAK.init(scene); ZN.init(scene, !qual); SV.dohlad(qual); AUTA.init(); say('Leštím autá', .76); await AUTA.nacitaj(cl(ci, 0, AUTA.SPEC.length - 1), k => say('Leštím autá', .76 + .1 * k)); PREM.init(qual ? 42 : 20, scene); ci = cl(ci, 0, AUTA.SPEC.length - 1); setCar(ci, col); P.fuel = car.s.tank * .6;
     say('Staviam dediny', .9); await new Promise(q => setTimeout(q, 20)); resize(); addEventListener('resize', () => { resize(); offs(); if (mode === 'menu') for (const k of ['znacky', 'karty']) doStredu($(k), $(k).querySelector('[aria-pressed=true]')) }); setTod(st.tod || store.get('tod', 'den')); goStop(0);
     if (st.x) { setCar(vyber(st.ci), st.col); passed = st.passed | 0; P.fuel = st.fuel; put(st.x, st.z, st.yaw, 0, st.y) } window.claude?.hot?.snapshot(() => ({ x: P.x, y: P.y, z: P.z, yaw: P.yaw, fuel: P.fuel, ci: car.s.id, col, tod, passed })); const t0 = performance.now(); while (update3(40) && performance.now() - t0 < 2500) { say('Staviam dediny', .9 + .1 * (performance.now() - t0) / 2500); await new Promise(q => setTimeout(q, 0)) }
     say('Pripravujem obraz', 1); await new Promise(q => setTimeout(q, 20)); comp.priprav();

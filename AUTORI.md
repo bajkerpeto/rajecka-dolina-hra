@@ -31,8 +31,56 @@ The other cars are built by the scripts in `modely/`.
 From [Poly Haven](https://polyhaven.com/), licence CC0. `nastroje/obloha.py` made `obloha/` from them: upper half only, turned to the sun of the game, sun disc removed, compressed.
 
 - Day: [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) by Greg Zaal, sky edits Jarod Guest
-- Evening: [Qwantani Sunset (Pure Sky)](https://polyhaven.com/a/qwantani_sunset_puresky) by Greg Zaal, processing Jarod Guest
+- Evening: [Kloppenheim 06 (Pure Sky)](https://polyhaven.com/a/kloppenheim_06_puresky) by Greg Zaal, sky edits Jarod Guest; only the colours and brightness were changed to a sunset
 - Night: [Qwantani Night (Pure Sky)](https://polyhaven.com/a/qwantani_night_puresky) by Greg Zaal, processing Jarod Guest
+- Rain: [Overcast Soil (Pure Sky)](https://polyhaven.com/a/overcast_soil_puresky) by Sergej Majboroda, sky edits Jarod Guest
+
+## Surface textures (Ultra)
+
+From [Poly Haven](https://polyhaven.com/), licence CC0. `nastroje/textury.py` made `textury/` from them: roads, grass ground and pavements use the colours, bumps and roughness; walls and roofs keep the colour of each house from the game, the photo only adds detail, bumps and roughness.
+
+- Main roads, car parks: [Asphalt 04](https://polyhaven.com/a/asphalt_04) by Sergej Majboroda (photography), Jenelle van Heerden (processing)
+- Side roads: [Asphalt 02](https://polyhaven.com/a/asphalt_02) by Rob Tuytel
+- Grass ground: [Leafy Grass](https://polyhaven.com/a/leafy_grass) by Charlotte Baglioni
+- Forest floor: [Forrest Ground 01](https://polyhaven.com/a/forrest_ground_01) by Rob Tuytel
+- River banks and river bed: [Ganges River Pebbles](https://polyhaven.com/a/ganges_river_pebbles) by Amal Kumar
+- Plaster walls: [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall) by Amal Kumar
+- Walls of a few old houses: [Worn Plaster Wall](https://polyhaven.com/a/worn_plaster_wall) by Dimitrios Savva
+- Base of the walls and wooden gables: the concrete and planks listed under fences
+- Grey roofs: [Grey Roof Tiles 02](https://polyhaven.com/a/grey_roof_tiles_02) by Rob Tuytel
+- Red roofs: [Clay Roof Tiles 03](https://polyhaven.com/a/clay_roof_tiles_03) by Amal Kumar
+- Pavements: [Concrete Pavement](https://polyhaven.com/a/concrete_pavement) by Charlotte Baglioni
+
+## Grass blades (Ultra)
+
+From [ambientCG](https://ambientcg.com/) by Lennart Demes, licence CC0. `nastroje/trava.py` packed the scanned blades and seed heads into `textury/trava.webp`.
+
+- Green blades: [Foliage 001](https://ambientcg.com/a/Foliage001)
+- Dry seed heads: [Foliage 002](https://ambientcg.com/a/Foliage002)
+
+## Tree and bush branches (Ultra)
+
+From [Poly Haven](https://polyhaven.com/), licence CC0. `nastroje/vetvy.py` put single twigs of these models together in Blender and rendered them to `textury/vetvy_f.webp` and `vetvy_n.webp`; the models themselves are not in the game.
+
+- [Searsia Lucida](https://polyhaven.com/a/searsia_lucida) by James Ray Cock (modelling), Jenelle van Heerden (photography)
+- [Shrub 04](https://polyhaven.com/a/shrub_04) by Rico Cilliers
+- [Fir Sapling Medium](https://polyhaven.com/a/fir_sapling_medium) by Rob Tuytel (photography), Rico Cilliers (modelling)
+- [Island Tree 02](https://polyhaven.com/a/island_tree_02) by Rob Tuytel (scanning, processing), Rico Cilliers (cleanup, processing)
+
+## Fences (Ultra)
+
+From [Poly Haven](https://polyhaven.com/), licence CC0. `nastroje/textury.py` packed them into `textury/ploty_f.jpg` and `ploty_n.jpg`; every fence keeps its own colour from the game.
+
+- Wood: [Weathered Brown Planks](https://polyhaven.com/a/weathered_brown_planks) by Dimitrios Savva (photography), Rico Cilliers (processing)
+- Metal: [Green Metal Rust](https://polyhaven.com/a/green_metal_rust) by Rob Tuytel
+- Walls and concrete bases: [Concrete Wall 008](https://polyhaven.com/a/concrete_wall_008) by Charlotte Baglioni (photography), Dario Barresi (processing)
+
+## Building heights
+
+The heights of the buildings and the flat roofs in `mapa.json` come from the airborne laser scanning of Slovakia. `nastroje/vysky_domov.py` matched them to the buildings of the game.
+
+- Laser scanning data: **LLS: ÚGKK SR** (Úrad geodézie, kartografie a katastra Slovenskej republiky)
+- Buildings made from it: [Freemap Slovakia](https://www.freemap.sk/) ([data](https://download.freemap.sk/lidar-budovy/))
 
 ## Sounds
 

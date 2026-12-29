@@ -40,6 +40,9 @@ function listy() {
   });
 }
 
+// Skutočné vetvičky (textury/vetvy_f.webp, vyrába ich nastroje/vetvy.py) prekryjú kreslené listy; kôra ostáva
+function skutocne(t, im) { const g = t.image.getContext('2d'); for (const [x, y, w, h] of Object.values(VYR)) { g.clearRect(x, y, w, h); g.drawImage(im, x, y, w, h, x, y, w, h) } t.needsUpdate = true }
+
 // ---------- stavba stromu ----------
 class Geo {
   constructor() { this.P = []; this.N = []; this.U = []; this.K = []; this.I = [] }
@@ -107,6 +110,22 @@ function ihlicnan(k, p) {
   }
   return g.hotovo();
 }
+// Živý plot (diel 2,6 m) a guľatý ker (polomer 1, výška 1) z tých istých vetvičiek: tmavé riedke vnútro, navrchu listy s nerovným obrysom
+function krovie(plot) {
+  const g = new Geo(), r = SV.rng(plot ? 611 : 733), A = lin('#2c3a20'), B = lin('#75874c'), VY = ['ker', 'buk', 'ker', 'bukV'], f0 = (h, z) => q => { const t = cl(h * (.35 + .65 * cl(q[1] / (plot ? 1.2 : 1))) + z), s = .3 + .7 * h; return A.map((v, c) => mix(v, B[c], t) * s) };
+  const nf = (q, n) => { const v = jed(plot ? [n[0] * .3, (q[1] - .55) * 1.1 + .35, q[2] * 2.4] : [q[0], (q[1] - .4) * 1.2 + .25, q[2]]), s = n[0] * v[0] + n[1] * v[1] + n[2] * v[2] < 0 ? -.4 : .4; return jed(add(v, n, s)) };
+  const karta = (p, v, l, h) => { const d = jed([v[0] * .55 + (r() - .5) * 1.5, v[1] * .55 + (r() - .35) * 1.2, v[2] * .55 + (r() - .5) * 1.5]), n = jed(krat(d, krat(jed([v[0] + (r() - .5) * .9, v[1] + (r() - .5) * .9 + .2, v[2] + (r() - .5) * .9]), d))); g.list(VY[r() * 4 | 0], add(p, d, -l * .45), d, n, l, l * .46, nf, f0(h, (r() - .5) * .35)) };
+  if (plot) {
+    for (let i = 0; i < 16; i++) karta([-1.25 + i * .166, .25 + (i * 7 % 5) * .17, (r() - .5) * .2], [0, .2, i % 2 ? 1 : -1], .8, .18);
+    for (let i = 0; i < 118; i++) { const x = -1.32 + 2.64 * ((i * .618034) % 1), u = r() * 2.95, o = Math.sin(x * 4.83) * .045 + (r() - .5) * .13, H = 1.03 + o, z = .27 + o * .6, [p, v] = u < 1.05 ? [[x, u * H / 1.05, -z], [0, .15, -1]] : u > 1.9 ? [[x, (2.95 - u) * H / 1.05, z], [0, .15, 1]] : [[x, H, (u - 1.475) / .425 * z], [0, 1, 0]]; karta(p, v, .34 + r() * .2, .75 + r() * .25) }
+    for (let i = 0; i < 9; i++) { const x = -1.2 + i * .3; g.rura([[x, -.1, 0], [x + (r() - .5) * .2, .5, (r() - .5) * .25], [x + (r() - .5) * .3, 1.02, (r() - .5) * .35]], [.02, .014, .005], 3, 0, () => [.2, .18, .15]) }
+  } else {
+    for (let i = 0; i < 9; i++) karta([Math.cos(i * 2.4) * .3, .2 + (i % 3) * .2, Math.sin(i * 2.4) * .3], [Math.cos(i), .3, Math.sin(i)], 1, .2);
+    for (let i = 0; i < 74; i++) { const y = 1 - 1.55 * (i + .5) / 74, w = i * 2.39996, q = Math.sqrt(Math.max(0, 1 - y * y)), k = .8 + r() * .14, v = [Math.cos(w) * q, y, Math.sin(w) * q]; karta([v[0] * k, .42 + y * .5 * k, v[2] * k], v, .46 + r() * .24, .72 + r() * .28) }
+    for (let i = 0; i < 6; i++) { const w = i * 1.05; g.rura([[0, -.05, 0], [Math.cos(w) * .35, .4, Math.sin(w) * .35], [Math.cos(w) * .7, .8, Math.sin(w) * .7]], [.035, .022, .008], 3, 0, () => [.2, .18, .15]) }
+  }
+  return g.hotovo();
+}
 const urob = (k, p) => k === 0 || k === 6 ? ihlicnan(k, p) : k === 5 ? listnac(k, p).translate(0, 1.45, 0) : listnac(k, p);   // ker sa v mape zapúšťa do zeme
-return { listy, urob, VYR, KORA, N };
+return { listy, skutocne, urob, krovie, VYR, KORA, N };
 })();
