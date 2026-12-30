@@ -198,6 +198,8 @@ function think(c, dt) {
   if (c.uh > 0) c.uh -= dt; if (pl && PE.sir && PE.idle < 4 && c.stun <= 0 && Math.abs(pl.l - c.off) < 12) { const da = cl(Math.abs(PE.v) * 5, 50, 130); if (pl.s > .5 ? pl.a > -da && pl.a < 9 : pl.s < -.5 && two && pl.a > -6 && pl.a < da) c.uh = 1.3 }
   if (c.uh > 0) { if (nl > 1 && c.lane > 0 && !c.mp && !c.ot && c.lt > .4 && free(laneOff(w, c.lane - 1), 8, 8)) { c.lane--; c.lt = 0 } c.us = nl > 1 && c.lane > 0 ? -1 : 1; if (!c.ot) v0 = Math.min(v0, Math.max(c.big ? 3.5 : 4.5, c.v * .75)) }
   else if (pl && PE.sir && PE.v > 2 && PE.idle < 3 && Math.abs(pl.s) < .8) { const D = c.fx * PE.fz - c.fz * PE.fx, x = PE.x - c.x, z = PE.z - c.z, a = (x * PE.fz - z * PE.fx) / D, u = (x * c.fz - z * c.fx) / D; if (Math.abs(D) > .5 && u > -3 && u < Math.min(60, PE.v * 4) && a < 60 && a > c.L / 2 + 5 && a > c.v * c.v / 7) stop = Math.min(stop, a - c.L / 2 - 5) }
+  // chodec na ceste: zastaviť pred ním
+  if (typeof LUDIA !== 'undefined') stop = Math.min(stop, LUDIA.predAutom(c));
   if (c.tm <= 0 && c.stun <= 0 && !c.hold) {
     c.tm = .35;
     if (!c.ot && !(c.uh > 0) && lead && lead.s > .5 && gap < 14 + c.v * 1.4 && lead.e.v < Math.min(v0, lim(w) * c.per) - vo.ob) {
