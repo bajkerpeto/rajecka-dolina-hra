@@ -47,7 +47,7 @@ const skry = (z, o) => { z.maska.push([o, o.layers.mask]); o.layers.mask = 0 }, 
 function prevezmi(c) {
   const z = c.niz = { p: [], s: [], maska: [], tien: [], obr: null }, { prop, veg, leaf } = SV.mats, G = new Set(Object.values(SV.geo).flat()); G.delete(SV.geo.pylon);
   c.g.traverse(o => { if (!o.isMesh || o.material !== prop && o.material !== veg && o.material !== leaf) return; bezTiena(z, o); if (o.isInstancedMesh && o.material === prop && o.parent === c.g && G.has(o.geometry)) { z.p.push(o); skry(z, o) } });
-  if (c.trees) { for (const t of c.trees) if (t) { z.s.push(t.n); skry(z, t.n); skry(z, t.f) } z.obr = obrazkyStvorca(c) }
+  if (c.trees) { for (const t of c.trees) if (t) { z.s.push(t.n); skry(z, t.n); skry(z, t.f) } z.obr = obrazkyStvorca(c); SV.padli(c) }
   nov = 1;
 }
 function vrat(c) { const z = c.niz; if (!z) return; for (const [o, m] of z.maska) o.layers.mask = m; for (const o of z.tien) o.castShadow = true; if (z.obr) { c.g.remove(z.obr); z.obr.geometry.dispose() } c.niz = null }

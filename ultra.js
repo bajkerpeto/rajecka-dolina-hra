@@ -514,7 +514,7 @@ function* stavBunku(c) {
     yield; const W = new SV.Buf(); let q = 0; for (const bi of s.b) { dom(W, SV.B()[bi]); if (++q % 25 === 0) yield }
     const me = W.mesh(mats.domyD, ox, oz); if (me) { me.receiveShadow = false; c.g.add(me) } yield;
   }
-  if (L.length) c.g.add(c.s = obrMesh(L, ox, oz, mats.obrU)); if (P.length) c.g.add(c.l = lampy(P, ox, oz)); scene.add(c.g); c.ok = 1;
+  const S = vnu ? L.filter(q => !SV.voVode(q[0], q[2], q[3], q[5])) : L; if (S.length) c.g.add(c.s = obrMesh(S, ox, oz, mats.obrU)); if (P.length) c.g.add(c.l = lampy(P, ox, oz)); scene.add(c.g); c.ok = 1;
 }
 // Krajina za okrajom mapy: zrkadlové pokračovanie terénu, aby sa svet nekončil rovnou hranou
 function krajina(I, J) {
@@ -603,7 +603,7 @@ function* pridaj(c) {
   const u = { n: [], m: [], i: null, l: null }, D = [[], [], [], [], [], [], []], L = []; if (c.trees) c.trees.forEach((t, k) => { if (t) for (const q of t.L) { const d = k !== 2 && k !== 5 && SV.cls(q[0], q[2]) === 5 ? les(q[0], q[2], q[1], zl(q[4] * 3.17)) : k; D[d].push([q[0], q[1], q[2], q[3], q[4], d]) } });
   // hustejší les: ďalšie stromy a podrast ďalej od ciest, kam sa autom nedostaneš
   const X0 = c.a * CH, Z0 = c.b * CH, r = SV.rng(c.a * 5881 + c.b * 9973), sl = SV.byChunk.get(key(c.a, c.b)), cesty = sl && (sl.r.length || sl.l.length || sl.p.length), st = 9;
-  for (let i = 0; i < CH; i += st) { for (let j = 0; j < CH; j += st) { const x = X0 + i + r() * st, z = Z0 + j + r() * st, v = r(), w = r(), e = r() * 6.28; if (SV.cls(x, z) !== 5) continue; const d = cesty ? Math.min(SV.near(x, z).d, SV.nearP(x, z).d + 4) : 99; if (d < 5 || cesty && (SV.onPad(x, z, 3) || !STAV.volno(x, z))) continue; const h = SV.hAt(x, z); if (d < 13 || v < .22) D[5].push([x, h - .75, z, .4 + w * .4, e, 5]); else { const k = les(x, z, h, (v - .22) / .78); D[k].push([x, h - .15, z, 1.1 + w * 1.1, e, k]) } } if (i % 48 < st) yield }
+  for (let i = 0; i < CH; i += st) { for (let j = 0; j < CH; j += st) { const x = X0 + i + r() * st, z = Z0 + j + r() * st, v = r(), w = r(), e = r() * 6.28; if (SV.cls(x, z) !== 5) continue; const d = cesty ? Math.min(SV.near(x, z).d, SV.nearP(x, z).d + 4) : 99; if (d < 5 || cesty && (SV.onPad(x, z, 3) || !STAV.volno(x, z))) continue; const h = SV.hAt(x, z); if (d < 13 || v < .22) { if (!SV.voVode(x, z, .5, 5)) D[5].push([x, h - .75, z, .4 + w * .4, e, 5]) } else { const k = les(x, z, h, (v - .22) / .78); if (!SV.voVode(x, z, 1.1 + w * 1.1, k)) D[k].push([x, h - .15, z, 1.1 + w * 1.1, e, k]) } } if (i % 48 < st) yield }
   // siete po štvrtinách (250 m), aby sa kreslili len tie, ktoré treba; poradie = štvrtina * NT + druh
   for (let k = 0; k < NT; k++) for (let e = 0; e < 4; e++) {
     const Q = D[k].filter(t => (t[0] > c.x ? 1 : 0) + (t[2] > c.z ? 2 : 0) === e), K = e * NT + k; if (!Q.length) continue; let y0 = 1e9, y1 = -1e9; const n = new T.InstancedMesh(geo.plny[k], mats.leafU, Q.length); n.position.set(c.x, 0, c.z);
@@ -611,7 +611,7 @@ function* pridaj(c) {
     n.sx = c.x + (e & 1 ? 125 : -125); n.sz = c.z + (e & 2 ? 125 : -125); n.gula = new T.Sphere(new T.Vector3(n.sx - c.x, (y0 + y1) / 2 + 6, n.sz - c.z), Math.hypot(190, (y1 - y0) / 2 + 16)); n.castShadow = n.receiveShadow = true; n.visible = false; const m = new T.InstancedMesh(geo.riedke[k], mats.leafM, Q.length); m.instanceMatrix = n.instanceMatrix; m.instanceColor = n.instanceColor; m.position.copy(n.position); m.gula = n.gula; m.receiveShadow = true; m.visible = false; c.g.add(n, m); u.n[K] = n; u.m[K] = m; yield }
   if (L.length) { u.i = obrMesh(L, c.x, c.z, mats.obrU); u.i.visible = false; c.g.add(u.i) } yield;
   if (c.lmp) { const P = []; for (const q of c.lmp) P.push(q[0] + Math.cos(q[2]) * 1.7, SV.hAt(q[0], q[1]) + 7.4, q[1] - Math.sin(q[2]) * 1.7); c.g.add(u.l = lampy(P, c.x, c.z)) }
-  if (c.trees) for (const t of c.trees) if (t) t.n.visible = t.f.visible = false; c.u = u; blN++;
+  if (c.trees) for (const t of c.trees) if (t) t.n.visible = t.f.visible = false; c.u = u; SV.padli(c); blN++;
 }
 function stromy(px, pz, cam, ms) {
   fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const D = U.uLod.value; let nov = null, nd = 1e9;
@@ -781,5 +781,5 @@ function update(P, cam, dt, ms, cakaju) {
   if (!on) return 0; { const c = cam.position; U.uFc.value.copy(c); for (let i = 1; i < 4; i++) { const s = FOTKY[i - 1][1]; U.uFp.value[i].set(c.x / s % 1, -c.z / s % 1) } } Pz = { x: P.x, y: P.y, z: P.z, sx: 0, sz: 0 }; const e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1; Pz.sx = -e[8] / l; Pz.sz = -e[10] / l; pocet = SV.chunks.size - cakaju;
   svet(P.x, P.z, ms * (cakaju ? .3 : .5)); stromy(P.x, P.z, cam, ms * .35); vymena(dt); blizke(cam.position.x, cam.position.z); trava(cam.position.x + Pz.sx * 8, cam.position.z + Pz.sz * 8, ms * .3); DETAIL.update(scene, P, ST.de, ms * .15); return Q.length;
 }
-return { U, nebo, dazd, foto, cestaF, uroven, svetlo, get lv() { return lv }, get ST() { return ST }, init, zapni, stlpy, obnov, update, nocne, lakAuta, sonda, zostava: () => Q.length, get on() { return on } };
+return { zmena() { blS = -1 }, U, nebo, dazd, foto, cestaF, uroven, svetlo, get lv() { return lv }, get ST() { return ST }, init, zapni, stlpy, obnov, update, nocne, lakAuta, sonda, zostava: () => Q.length, get on() { return on } };
 })();

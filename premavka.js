@@ -113,7 +113,7 @@ function spawn(c, px, pz, cf, min) {
     if (w.b === 4 || w.b === 3 && (c.big || Math.random() < .8) || ZN.zakaz(w, c)) continue;
     const d2 = w.one || Math.random() < .5 ? 1 : -1, i0 = d2 > 0 ? i : i + 1, i1 = i0 + d2, gapS = w.one && w.n > 1 ? rnd(28, 60) : rnd(55, 130), hx = w.x[i1] - w.x[i0], hz = w.z[i1] - w.z[i0]; if (ostry(w, d2) || slucka(w) || cars.some(o => { if (!o.on) return false; const d = Math.hypot(o.x - w.x[i0], o.z - w.z[i0]); return d < 24 || d < gapS && o.fx * hx + o.fz * hz > 0 })) continue;
     c.p = [{ x: w.x[i0], z: w.z[i0], w, c: 0, v: 60, y: false, h: w.y[i0], k: 0, b: false }]; c.dead = false; c.hb = []; c.zs = []; c.zq = null; c.jn = 0; c.yl = false; c.an = 0; c.hq = 0; c.sl = 0; c.tg = 0; c.wait = 0; c.ls = -99; c.hold = false; push(c, w, i1, d2); if (c.p.length < 2) continue; c.s = c.p[1].c * Math.random();
-    c.pov = povaha(c); c.vo = POVAHA[c.pov]; c.nerv = !!c.vo.rych; c.per = rnd(c.vo.per[0], c.vo.per[1]); c.sila = OSTRE.has(c.id) ? 1.2 : TICHE.has(c.id) ? .8 : 1; c.bl2 = 4; c.lane = lanes(w, d2) > 1 && Math.random() < .35 ? 1 : 0; c.lv = c.lane; c.pro = false; c.off = c.bs = laneOff(w, c.lane); c.dl = c.ov = 0; c.rx = undefined; c.hw = 9; c.sq = c.sn = 0; c.pn = 0; c.acc = 0; c.v = lim(w) * .7; c.ot = null; c.tm = Math.random(); c.lt = 0; c.stun = 0; c.still = 0; c.ghost = 0; c.hug = 0; c.uh = 0; c.us = 1; c.dodge = 0; c.bored = 0; c.rel = 0; c.flash = 0; c.blk = 0; c.kx = c.kz = c.kvx = c.kvz = c.ky = c.kvy = 0; c.on = true; c.g.visible = true; c.ur = c.pu = -1; c.mt = 1; extend(c); for (const p of c.p) if (p.c > c.s - 6 && p.c < c.s + 30) c.v = Math.min(c.v, Math.sqrt(p.v * p.v + 4 * Math.max(0, p.c - c.s - 6))); place(c, 0); return true;
+    c.pov = povaha(c); c.vo = POVAHA[c.pov]; c.nerv = !!c.vo.rych; c.per = rnd(c.vo.per[0], c.vo.per[1]); c.sila = OSTRE.has(c.id) ? 1.2 : TICHE.has(c.id) ? .8 : 1; c.bl2 = 4; c.lane = lanes(w, d2) > 1 && Math.random() < .35 ? 1 : 0; c.lv = c.lane; c.pro = false; c.off = c.bs = laneOff(w, c.lane); c.dl = c.ov = 0; c.rx = undefined; c.hw = 9; c.sq = c.sn = 0; c.pn = 0; c.acc = 0; c.v = lim(w) * .7; c.ot = null; c.tm = Math.random(); c.lt = 0; c.stun = 0; c.still = 0; c.ghost = 0; c.hug = 0; c.uh = 0; c.us = 1; c.dodge = 0; c.bored = 0; c.ob = null; c.ow = c.ok = c.cuv = c.om = c.obr = 0; c.nejde = false; c.rel = 0; c.flash = 0; c.blk = 0; c.kx = c.kz = c.kvx = c.kvz = c.ky = c.kvy = 0; c.on = true; c.g.visible = true; c.ur = c.pu = -1; c.mt = 1; extend(c); for (const p of c.p) if (p.c > c.s - 6 && p.c < c.s + 30) c.v = Math.min(c.v, Math.sqrt(p.v * p.v + 4 * Math.max(0, p.c - c.s - 6))); place(c, 0); return true;
   }
   return false;
 }
@@ -127,8 +127,10 @@ const near = [];
 function gather(c, D) {      // poloha ostatných voči mojej dráhe: a = pred/za mnou po dráhe, l = bočne, s = súhlas smerov, hl/hw = polovičná dĺžka a šírka v smere dráhy
   near.length = 0;
   for (const e of cars.concat(PE)) {
-    if (e === c || !e.on || c.ghost > 0 && e !== PE) continue; if (Math.abs(e.y - c.y) > 3.5) continue; const dx = e.x - c.x, dz = e.z - c.z, d2 = dx * dx + dz * dz; if (d2 > D * D) continue;
-    let a = dx * c.fx + dz * c.fz, l, s; if (a > 0) { a = Math.sqrt(d2); let r = 0; for (let k = 0; k < 3; k++) { const p = at(c, c.s + Math.min(a, 270)); r = (e.x - p.x) * p.fx + (e.z - p.z) * p.fz; a = Math.max(0, a + r); if (Math.abs(r) < .4) break } const p = draha(c, c.s + Math.min(a, 270)); r = (e.x - p.x) * p.fx + (e.z - p.z) * p.fz; l = -(e.x - p.x) * p.fz + (e.z - p.z) * p.fx; a = Math.max(0, a + cl(r, -3, 3)); if (Math.abs(r) > 3) l += (l < 0 ? -1 : 1) * Math.abs(r); l += c.bs; s = e.fx * p.fx + e.fz * p.fz } else { l = -dx * c.fz + dz * c.fx + c.off; s = e.fx * c.fx + e.fz * c.fz }
+    if (e === c || !e.on || c.ghost > 0 && e !== PE) continue; const dx = e.x - c.x, dz = e.z - c.z, d2 = dx * dx + dz * dz; if (d2 > D * D || Math.abs(e.y - c.y) > 3.5 + Math.sqrt(d2) * .12) continue;
+    let a = dx * c.fx + dz * c.fz, l, s; if (a > 0) { a = Math.sqrt(d2); let r = 0; for (let k = 0; k < 3; k++) { const p = at(c, c.s + Math.min(a, 270)); r = (e.x - p.x) * p.fx + (e.z - p.z) * p.fz; a = Math.max(0, a + r); if (Math.abs(r) < .4) break } if (Math.abs(e.y - A.h) > 3.5) continue; /* na kopci sa výška porovnáva s cestou pri ňom, nie so mnou */ const p = draha(c, c.s + Math.min(a, 270)); r = (e.x - p.x) * p.fx + (e.z - p.z) * p.fz; l = -(e.x - p.x) * p.fz + (e.z - p.z) * p.fx; a = Math.max(0, a + cl(r, -3, 3)); if (Math.abs(r) > 3) l += (l < 0 ? -1 : 1) * Math.abs(r); l += c.bs; s = e.fx * p.fx + e.fz * p.fz } else if ((c.ob || c.obr) && a > -24) {      // auto je pri obchádzaní natočené, preto sa aj prekážka vedľa a vzadu meria voči dráhe
+      for (let k = 0; k < 2; k++) { const p = draha(c, c.s + a); a += (e.x - p.x) * p.fx + (e.z - p.z) * p.fz } const p = draha(c, c.s + a); l = -(e.x - p.x) * p.fz + (e.z - p.z) * p.fx + c.bs; s = e.fx * p.fx + e.fz * p.fz
+    } else { l = -dx * c.fz + dz * c.fx + c.off; s = e.fx * c.fx + e.fz * c.fz }
     const sn = Math.sqrt(Math.max(0, 1 - s * s)), cs = Math.abs(s); near.push({ e, a, l, s, hl: cs * e.L / 2 + sn * e.W / 2, hw: cs * e.W / 2 + sn * e.L / 2 });
   }
 }
@@ -160,16 +162,55 @@ function radenie(c, w, dr, nl) {
   const T = w.tl && w.tl[dr], ok = k => { if (!T) return t === 1 ? k === nl - 1 : t === 2 ? k === 0 : true; const L = T[0], i = L - 1 - Math.min(k, L - 1), a = T[1] >> 3 * (L - 1 - i) & 7; return !a || (t === 0 ? a === 1 || a === 4 || a === 5 : t === 1 ? a === 2 || a === 4 || a === 6 : a === 3 || a === 5 || a === 6) };
   if (ok(c.lane)) return true; let b = -1; for (let k = 0; k < nl; k++) if (ok(k) && (b < 0 || Math.abs(k - c.lane) < Math.abs(b - c.lane))) b = k; if (b < 0) return false; const n = c.lane + Math.sign(b - c.lane); if (!c.mp && c.lt > 1.2 && free(laneOff(w, n), ds < 40 ? 7 : 11, ds < 40 ? 6 : 10)) { c.lane = n; c.lt = 0 } return true;
 }
+// ---------- obchádzanie stojacich prekážok ----------
+// Stojaci hráč, autobus na zastávke alebo nabúrané auto. Vodič vybočí radšej doľava, aj cez plnú čiaru a cez dva pruhy, prípadne trochu mimo cesty,
+// ale len keď protismer stihne. Bočný posun sa počíta podľa prejdenej dráhy, preto auto opíše oblúk ako naozaj.
+const zastavka = e => e.id === 'bus' && e.zs && e.zs[0] && e.zs[0].st === 1, KRIV = c => c.big ? 1 / 11 : 1 / 5.6;
+function stoji(n) { const e = n.e; if (e === PE) return Math.abs(PE.v) < .8 && !PE.hold && !PE.rada && PE.idle > (n.a > 18 ? .5 : 1.2); return e.v < .3 && !e.ob && (e.stun > .5 || zastavka(e) && e.zt > 2.5) }
+// Koľko metrov treba na plynulý návrat do pruhu a koľko ešte auto ostane v protismere
+const navrat = (c, t, v) => Math.min(34, Math.sqrt(4 * Math.abs(t) * Math.max(1 / KRIV(c), v * v / 1.4)) * .8), vProti = e => e.ob ? e.ob.proti ? e.ob.end : 0 : e.obr && e.dl < -1 ? navrat(e, e.dl, e.v) + e.L / 2 : 0;
+const vzadu = (c, d) => !near.some(n => n.a < 0 && Math.abs(n.l - c.off) < c.W / 2 + n.hw + .15 && -n.a - c.L / 2 - n.hl < d);
+// Kadiaľ okolo skupiny prekážok na strane s (-1 vľavo): bočný posun t, začiatok a koniec prekážok
+function okolo(c, prva, s) {
+  const E = [prva], h = c.W / 2, kraj = m => s < 0 ? Math.min(...E.map(n => n.l - c.bs - n.hw)) - m - h : Math.max(...E.map(n => n.l - c.bs + n.hw)) + m + h; let a1 = prva.a + prva.hl, t = 0;
+  for (let k = 0; k < 6; k++) { t = kraj(.7); const n = near.find(n => !E.includes(n) && n.e.v < .5 && Math.abs(n.e.v) < .8 && n.a + n.hl > prva.a - prva.hl - c.L * .5 && (n.a - n.hl < a1 + c.L + 1 && Math.abs(n.l - c.bs - t) < h + n.hw + .2 || n.a - n.hl < a1 + c.L + 9 && Math.abs(n.l - c.bs) < h + n.hw + .2 && stoji(n))); if (!n) break; if (!stoji(n) && !(c.ob && c.ob.E.includes(n.e))) return null; E.push(n); a1 = Math.max(a1, n.a + n.hl) }
+  let proti = false, von = 0, m = .7; for (const n of E) { const q = c.s + Math.max(0, n.a), f = at(c, q), w = f.w, d = f.d, o = pruh(c, f.j, q), k = w.w / 2, lim0 = k - h + (f.b ? -.1 : 1.1), x = (t + o) * s - lim0; if (x > .3) return null; if (x > 0) m = Math.min(m, .7 - x); const y = t + o - h, st = w.n < 3 ? 0 : k - lanes(w, d) * w.w / w.n; if (!w.one && s < 0 && y < st - .15) proti = true; von = Math.max(von, (t + o) * s + h - k) }
+  t = kraj(m); for (let a = Math.max(0, prva.a - prva.hl - 3); a < a1 + 4; a += 2.5) { const p = draha(c, c.s + a), x = p.x - p.fz * t, z = p.z + p.fx * t; if (SV.solid(x, z, h, c.y) || von > -.3 && SV.railing(x, z, c.y, h)) return null }
+  return { s, t, m, a0: prva.a - prva.hl, a1, E: E.map(n => n.e), proti, von, cena: (proti ? 1 : 0) + Math.max(0, von) * 2 + (s > 0 ? .6 : 0) };
+}
+// Stihne to? Protiidúci, autá za mnou, ktoré už obiehajú, priecestie a semafor
+function stihne(c, q, k) {
+  const h = c.W / 2, end = q.a1 + c.L / 2 + navrat(c, q.t, cl(c.v, 6, 11)), am = c.big ? 1 : 2 * c.vo.am, vp = 8, d1 = (vp * vp - c.v * c.v) / 2 / am, T = ((c.v >= vp ? end / Math.min(c.v, 10) : d1 > end ? (Math.sqrt(c.v * c.v + 2 * am * end) - c.v) / am : (vp - c.v) / am + (end - d1) / vp) + .5) * k; q.end = end;
+  for (const n of near) { const e = n.e, v = Math.abs(e.v), b = Math.abs(n.l - c.bs - q.t) - h - n.hw; if (q.E.includes(e)) continue;
+    if (n.a > 0 && n.s < -.3) { if (vProti(e) && n.a < 110) return false; if (b < (n.a > 40 ? 1.2 : .35) && n.a - n.hl - (v < .5 ? 0 : e === PE ? v + 1 : Math.max(v, Math.min(v + 5, lim(e.cw || c.cw) * (e.per || 1)))) * T < end + 12) return false }
+    else if (n.a > 0 && n.s < .4) { if (v > 1 && n.a < end + 8 && Math.abs(n.l - c.bs) < 9) return false }
+    else if (n.a <= 0 && n.s > .3 && b < .3 && Math.abs(n.l - c.off) > .9 && -n.a - c.L / 2 - n.hl < 1 + Math.max(0, e.v - c.v) * 2.6) return false }
+  for (const p of c.p) if (p.c > c.s && p.c < c.s + end + 4 && (p.rx && p.c < c.s + end + 4 || p.sg && p.sg.s || (p.y || p.tn) && c.ow < 6)) return false; return true;
+}
+function obchadzka(c, dt) {      // vráti, ako ďaleko smie auto prísť, kým čaká na voľnú cestu
+  const h = c.W / 2; let ob = c.ob; if (ob) {
+    ob.cas += dt; const N = near.filter(n => ob.E.includes(n.e)), live = N.filter(n => n.a + n.hl + c.L / 2 > (c.v > 5 ? 2.5 : .5)); if (!live.length || c.stun > 0 || ob.cas > 45) { c.ob = null; return 1e9 }
+    live.sort((a, b) => a.a - b.a); const g = live[0].a - live[0].hl - c.L / 2;
+    if (live.some(n => Math.abs(n.e.v) > 2.2) && g > 1) { c.ob = null; return 1e9 }      // prekážka odišla, obchádzať netreba
+    ob.t = ob.s < 0 ? Math.min(...live.map(n => n.l - c.bs - n.hw)) - ob.m - h : Math.max(...live.map(n => n.l - c.bs + n.hw)) + ob.m + h; ob.a1 = Math.max(...live.map(n => n.a + n.hl)); ob.end = ob.a1 + c.L / 2 + navrat(c, ob.t, cl(c.v, 6, 11));
+    if ((ob.tk -= dt) < 0) { ob.tk = .3; const q = okolo(c, live[0], ob.s); if (q) { ob.E = q.E; ob.m = q.m; ob.proti = q.proti } if (g > 4 + c.v * c.v / 7 && !(q && stihne(c, q, .85))) { c.ob = null; c.ow = Math.max(c.ow, .1) } } return 1e9;
+  }
+  if (c.ot || c.uh > 0 || c.stun > 0 || c.dodge > 0 || c.ghost > 0 || c.lv !== c.lane) { c.ow = 0; return 1e9 }
+  let n = null; for (const e of near) if (e.a > 0 && !(e.e.ob && e.s > .5 && e.e.v > 1.5) && Math.abs(e.l - c.bs) < h + e.hw + .25 && (!n || e.a - e.hl < n.a - n.hl)) n = e; const g = n ? n.a - n.hl - c.L / 2 : 0; if (n && g < 40 && n.s > .6 && n.e.id === 'bus' && n.e.zs && n.e.zs[0] && !n.e.zs[0].st && n.e.zs[0].s - n.e.s < 40) return Math.max(0, g - (c.big ? 9 : 7)); /* autobus ide zastaviť: nechať si miesto na vybočenie */ if (!n || g > 28 + c.v * 3.4 || !stoji(n)) { c.ow = Math.max(0, c.ow - dt * 3); return 1e9 }
+  c.ow += dt; if (c.gD > 200 && (c.ok -= dt) < 0) { c.ok = .2; const L = [okolo(c, n, -1), okolo(c, n, 1)].filter(q => q).sort((a, b) => a.cena - b.cena); c.nejde = !L.length; for (const q of L) if (!(q.s > 0 && q.von > .15 && c.ow < (L.length > 1 ? 9 : 4)) && stihne(c, q, c.vo.med * (1.1 - Math.min(.35, c.ow / 45)))) { c.ob = { ...q, cas: 0, tk: .3, z: 0 }; c.ow = 0; const tr = Math.min(c.big ? 8 : 6, Math.sqrt(4 * (Math.abs(q.t) - .4) / KRIV(c)) - .8); c.cuv = c.v < .5 && g < tr ? tr - g : 0; return 1e9 } }
+  return g > 7.8 || c.v > 1 ? Math.max(0, g - (c.big ? 10 : 7.3)) : 1e9;
+}
 function think(c, dt) {
-  const w = at(c, c.s).w, dr = A.d, two = !w.one, nl = lanes(w, dr); c.cw = w; c.hw = cl(5 + c.v * .32, 6, 13) + (c.big ? 2.5 : 0); const lve = c.pro ? c.lv : Math.min(c.lv, nl - 1); c.mp = c.lt < 60 && (lve !== c.lane || Math.abs(c.dl) > .8); c.bs = pruh(c, A.j, c.s); c.off = c.bs + c.dl; gather(c, c.ot || c.v > 12 || c.vo.rych && c.v > 6 ? 290 + c.vo.rych * 35 : c.yl ? 190 : PE.sir ? 140 : 90); c.yl = false;
+  const w = at(c, c.s).w, dr = A.d, two = !w.one, nl = lanes(w, dr); c.cw = w; c.hw = cl(5 + c.v * .32, 6, 13) + (c.big ? 2.5 : 0); const lve = c.pro ? c.lv : Math.min(c.lv, nl - 1); c.mp = c.lt < 60 && (lve !== c.lane || Math.abs(c.dl) > .8); c.bs = pruh(c, A.j, c.s); c.off = c.bs + c.dl; c.gD = c.ob || c.ow > 0 ? 290 : 90; gather(c, c.gD > 90 ? 290 : c.ot || c.v > 12 || c.vo.rych && c.v > 6 ? 290 + c.vo.rych * 35 : c.yl ? 190 : PE.sir ? 140 : 90); c.yl = false;
   const vo = c.vo, R = vo.rych || 0; let v0 = Math.min(lim(w) * c.per * (1 + vo.kol * Math.sin(c.s / 70)), c.big ? 24 : 45), acc, lead = null, gap = 1e9, stop = 1e9; if (c.jn > 0) c.jn -= dt; const ob = R && c.ot && c.stun <= 0, am = R ? Math.min(6.5, 2.3 * vo.am * c.sila * (ob ? 1.35 : c.jn > 0 ? 1.25 : 1)) : (c.big ? 1.1 : 2.3) * vo.am * (c.jn > 0 ? 1.35 : 1), tgt = c.bs + laneOff(w, c.lane) - laneOff(w, lve), uz = c.sq > 0 ? .5 : 1; let kst = 1e9, onc1 = false;
+  kst = obchadzka(c, dt); const ob1 = c.ob, cielS = ob1 ? c.bs + ob1.t : tgt;
   // dve autá vedľa seba, každé čaká na druhé: to, ktoré je naozaj vpredu, ide
   const prve = n => (n.e.ld === c || n.e.ot === c || c.ot && c.ot === n.e) && n.s > .2 && n.a < (c.L + n.e.L) / 2 + 2 && (n.e.x - c.x) * (c.fx + n.e.fx) + (n.e.z - c.z) * (c.fz + n.e.fz) < 0;
-  for (const n of near) if (n.a > 0 && !(c.dodge > 0 && n.e === PE) && !prve(n) && Math.min(Math.abs(n.l - c.off), Math.abs(n.l - tgt)) < (c.W / 2 + n.hw) * uz + (n.s > .8 ? .25 : n.s < -.8 ? -.05 : .02)) { const g = n.a - c.L / 2 - n.hl * (uz < 1 ? .8 : 1); if (g < gap) { gap = g; lead = n } }
+  for (const n of near) if (n.a > 0 && !(c.dodge > 0 && n.e === PE) && !prve(n) && !(ob1 && ob1.E.includes(n.e)) && Math.min(Math.abs(n.l - c.off), Math.abs(n.l - cielS)) < (c.W / 2 + n.hw) * uz + (n.s > .8 ? .25 : n.s < -.8 ? -.05 : .02)) { const g = n.a - c.L / 2 - n.hl * (uz < 1 ? .8 : 1); if (g < gap) { gap = g; lead = n } }
   // hroziaca zrážka v najbližších sekundách: jedno z dvojice pribrzdí
   c.pn = 0; for (const p of c.p) { if (p.c > c.s + 25) break; if (p.c > c.s - 12 && p.y) c.pn = Math.max(c.pn, p.y > 0 ? 2 : 1) }
   if (c.pr && c.ghost <= 0) for (const n of near) {
-    const e = n.e; if (n.s < -.8 && n.a > 0 && n.a < 26) onc1 = true; if (e === PE || !e.pr || n === lead || n.a > 45 || n.a < -9 || e.v + c.v < .8 || e.ghost > 0) continue; if (kryje(c.x, c.z, c.fx, c.fz, c.L / 2, c.W / 2, e.x, e.z, e.fx, e.fz, e.L / 2, e.W / 2)) continue;
+    const e = n.e; if (n.s < -.8 && n.a > 0 && n.a < 26) onc1 = true; if (n.s < -.4 && vProti(e) && n.a > 0 && Math.abs(n.l - c.off) < c.W / 2 + n.hw + 1.2) kst = Math.min(kst, Math.max(0, n.a - vProti(e) - c.L / 2 - 1.5)); if (e === PE || ob1 && ob1.E.includes(e) || !e.pr || n === lead || n.a > 45 || n.a < -9 || e.v + c.v < .8 || e.ghost > 0) continue; if (kryje(c.x, c.z, c.fx, c.fz, c.L / 2, c.W / 2, e.x, e.z, e.fx, e.fz, e.L / 2, e.W / 2)) continue;
     for (let k = 0; k < PT.length; k++) { const i = k * 4, a = c.pr, b = e.pr; if (!kryje(a[i], a[i + 1], a[i + 2], a[i + 3], c.L / 2 * uz + .25, c.W / 2 * uz + .08, b[i], b[i + 1], b[i + 2], b[i + 3], e.L / 2, e.W / 2)) continue; if (ustupim(c, e)) kst = Math.min(kst, Math.max(0, c.v * PT[k] - 1.8)); break }
   }
   c.lt += dt; c.tm -= dt; if (c.sq > 0) c.sq -= dt; if (c.hug > 0) { c.hug -= dt; v0 *= .72 }
@@ -189,7 +230,7 @@ function think(c, dt) {
   // pruh sa o chvíľu končí: zaradiť sa do medzery, a keď nie je, spomaliť a počkať na ňu
   if (nl > 1 && c.lane > 0 && !c.ot) for (let j = at(c, c.s).j; j < c.p.length; j++) { const d = c.p[j - 1].c - c.s; if (d > 90) break; const n2 = lanes(c.p[j].w, c.p[j].d); if (d <= 0 || n2 > c.lane) continue; if (!c.mp && c.lv === c.lane) { const z = c.v < 2.5; if (free(laneOff(w, c.lane - 1), z ? 6.5 : 9, z ? 5 : 8)) { c.lane--; c.lt = vo.sm * .5 } else v0 = Math.min(v0, 1.2 + Math.sqrt(3.2 * Math.max(0, d - 9))) } break }
   // auto tesne vedľa pri zaraďovaní: ustúpi to, ktoré mení pruh
-  if (c.mp && !c.ot) for (const n of near) if (n.s > .6 && Math.abs(n.a) < (c.L + n.e.L) / 2 + 1 && !n.e.mp && Math.abs(n.l - c.off) < 3.6 && Math.abs(n.l - c.off) > .8 && (n.l - c.off) * (tgt - c.off || -c.dl) > 0 && n.a > -c.L * .6) v0 = Math.min(v0, Math.max(0, n.e.v - 3));
+  if (c.mp && !c.ot && !ob1) for (const n of near) if (n.s > .6 && Math.abs(n.a) < (c.L + n.e.L) / 2 + 1 && !n.e.mp && Math.abs(n.l - c.off) < 3.6 && Math.abs(n.l - c.off) > .8 && (n.l - c.off) * (tgt - c.off || -c.dl) > 0 && n.a > -c.L * .6) v0 = Math.min(v0, Math.max(0, n.e.v - 3));
   // autobus vychádza zo zastávky: pustiť ho pred seba
   for (const n of near) if (n.e.id === 'bus' && n.e.zs && n.e.zs[0] && n.e.zs[0].st === 2 && n.s > .6 && Math.abs(n.l - c.off) < 3.4) { const g = n.a - (c.L + n.e.L) / 2; if (g > 0 && g < 60) v0 = Math.min(v0, n.e.v + Math.sqrt(4 * Math.max(0, g - 4))) }
   // hráč zozadu: pustiť ho
@@ -200,9 +241,9 @@ function think(c, dt) {
   else if (pl && PE.sir && PE.v > 2 && PE.idle < 3 && Math.abs(pl.s) < .8) { const D = c.fx * PE.fz - c.fz * PE.fx, x = PE.x - c.x, z = PE.z - c.z, a = (x * PE.fz - z * PE.fx) / D, u = (x * c.fz - z * c.fx) / D; if (Math.abs(D) > .5 && u > -3 && u < Math.min(60, PE.v * 4) && a < 60 && a > c.L / 2 + 5 && a > c.v * c.v / 7) stop = Math.min(stop, a - c.L / 2 - 5) }
   // chodec na ceste: zastaviť pred ním
   if (typeof LUDIA !== 'undefined') stop = Math.min(stop, LUDIA.predAutom(c));
-  if (c.tm <= 0 && c.stun <= 0 && !c.hold) {
+  if (c.tm <= 0 && c.stun <= 0 && !c.hold && !ob1 && !(c.ow > 0)) {
     c.tm = .35;
-    if (!c.ot && !(c.uh > 0) && lead && lead.s > .5 && gap < 14 + c.v * 1.4 && lead.e.v < Math.min(v0, lim(w) * c.per) - vo.ob) {
+    if (!c.ot && !(c.uh > 0) && !c.obr && lead && !(two && nl < 2 && (lead.e.ob || lead.e.obr || lead.e.ow > 0 || near.some(n => n.a > 0 && n.a < 50 + c.v * 9 && Math.abs(n.l) < 5 && (n.e.ob || n.e.obr || stoji(n))))) && lead.s > .5 && gap < 14 + c.v * 1.4 && lead.e.v < Math.min(v0, lim(w) * c.per) - vo.ob) {
       const parked = c.v < 4 && (lead.e.stun > 0 || lead.e === PE && PE.idle > 2.5) && !lead.e.hold && !near.some(n => n.e !== lead.e && n.a > lead.a && n.a < lead.a + 22 && Math.abs(n.l - lead.l) < 1.6);
       if (nl > 1 && c.lane < nl - 1) { if (!c.mp && free(laneOff(w, c.lane + 1), R > 1 ? 12 : R ? 17 : 22, R > 1 ? 8 : 14)) { c.lane++; c.lt = 0 } }
       else if (R > 1 && nl > 1 && c.lane > 0 && !c.mp && c.lt > 2 && free(laneOff(w, c.lane - 1), 12, gap + lead.e.L + 14)) { c.lane--; c.lt = 0 }   // pirát podbieha sprava
@@ -222,22 +263,29 @@ function think(c, dt) {
     // rýchly vodič si zráta, či predbiehanie stihne: keď áno, neuberá, keď nie, vzdá ho skôr
     const vzdat = R ? near.some(q => q.a > 0 && q.s < .2 && Math.abs(q.l - c.off) < 2.4 && n && q.a - (c.L + q.e.L) / 2 < (c.v + q.e.v) * (Math.max(0, n.a + (c.L + n.e.L) / 2 + 3) / Math.max(4, c.v + 2 - n.e.v) + 1.3)) : o;
     if (vzdat && n && n.a > -2 && !prve(n)) v0 = Math.max(0, c.ot.v - 3.5) }
+  // popri prekážke pomalšie, a kým nie je auto dosť bokom, len tak rýchlo, aby sa stihlo vyhnúť
+  let cuva = false; if (ob1) for (const n of near) { if (!ob1.E.includes(n.e)) continue; const g = n.a - n.hl - c.L / 2, ev = Math.abs(n.e.v), vp = 5.5 + ob1.m * 4 + R * 1.5 + ev; if (n.a + n.hl + c.L / 2 > 0) v0 = Math.min(v0, Math.sqrt(vp * vp + 4 * Math.max(0, g)));
+    const re = (ob1.s < 0 ? c.dl + c.W / 2 - (n.l - c.bs - n.hw) : n.l - c.bs + n.hw - c.dl + c.W / 2) + .4, av = Math.max(.3, g + 1), rz = re - Math.abs(c.om || 0) * av * .6; if (g > -1 && rz > 0) v0 = Math.min(v0, Math.max(1.5, av / Math.sqrt(4 * rz / 1.9)));
+    if (ev > 2.2 && n.a > -c.L * .3) v0 = Math.min(v0, Math.max(0, ev - 3));
+    if (c.ghost <= 0 && kryje(c.x + c.fx * (.35 + c.v * .3), c.z + c.fz * (.35 + c.v * .3), c.fx, c.fz, c.L / 2, c.W / 2 - .05, n.e.x, n.e.z, n.e.fx, n.e.fz, n.e.L / 2, n.e.W / 2)) { v0 = 0; kst = 0; ob1.z += dt; if (ob1.z > .5 && !(c.cuv > 0) && vzadu(c, 1.5)) c.cuv = 2; if (ob1.z > 5) { c.ghost = 4; ob1.z = 0 } } }
+  if (c.cuv > 0) { if (c.v < .3 && ob1 && vzadu(c, .7)) { cuva = true; const u = Math.min(1.1, .3 + c.cuv) * dt; c.cuv -= u; c.s = Math.max(c.p[0].c + 6, c.s - u) } else if (!ob1 || c.v < .3) c.cuv = 0; v0 = 0; kst = 0 }
   if (c.dead) v0 = Math.min(v0, Math.sqrt(4 * Math.max(0, c.p[c.p.length - 1].c - c.s - 4)));
   if (c.stun > 0) { c.stun -= dt; v0 = 0 }
   // rýchly vodič drží plyn skoro až po cieľovú rýchlosť a pri obiehaní sa rozbieha už za predným autom, kým vybočuje
   const tlak = ob && lead && lead.e === c.ot;
   acc = am * (1 - Math.pow(c.v / Math.max(.3, v0), v0 < c.v ? 2 : R ? 8 : 4)); if (lead) { const dv = c.v - Math.max(0, lead.e.v * lead.s), g = Math.max(.4, gap), ss = (c.uh > 0 ? 1.3 : tlak ? 1.8 : 2.4) + Math.max(0, c.v * 1.15 * (tlak ? .15 : vo.od) + c.v * dv / (2 * Math.sqrt(am * 3))); acc = Math.min(acc, am * (1 - (ss / g) ** 2)) }
-  c.hold = stop < 5 && c.v < 2 || !!(lead && lead.s > .6 && lead.e.hold && gap < 12); if (stop < 1e8) { const g = Math.max(.3, stop + .4), ss = .8 + c.v * .9 + c.v * c.v / (2 * Math.sqrt(am * 3)); acc = Math.min(acc, am * (1 - (ss / g) ** 2)) } if (kst < 1e8) { const g = Math.max(.3, kst + .4), ss = .8 + c.v * .7 + c.v * c.v / (2 * Math.sqrt(am * 4)); acc = Math.min(acc, am * (1 - (ss / g) ** 2)) }
+  c.hold = stop < 5 && c.v < 2 || !!(lead && lead.s > .6 && lead.e.hold && !zastavka(lead.e) && gap < 12); if (stop < 1e8) { const g = Math.max(.3, stop + .4), ss = .8 + c.v * .9 + c.v * c.v / (2 * Math.sqrt(am * 3)); acc = Math.min(acc, am * (1 - (ss / g) ** 2)) } if (kst < 1e8) { const g = Math.max(.3, kst + .4), ss = .8 + c.v * .7 + c.v * c.v / (2 * Math.sqrt(am * 4)); acc = Math.min(acc, am * (1 - (ss / g) ** 2)) }
   acc = cl(acc, -7.5, am); c.acc = (c.acc || 0) + (acc - (c.acc || 0)) * Math.min(1, dt * 6); c.v = Math.max(0, c.v + acc * dt); c.s += c.v * dt; c.ld = lead && lead.e;
-  if (c.v < .3 && !c.hold) { c.still += dt; if (c.still > (lead && lead.s > .7 ? (knot(c) ? 2 : 25) : 1.5 + c.per)) { c.still = 0; if (++c.sn > 5) { c.ghost = 4; c.sn = 0 } else c.sq = 3 } } else if (c.v > 1.5) c.still = c.sn = 0; if (c.ghost > 0) c.ghost -= dt;
+  if (c.v < .3 && !c.hold && !cuva) { c.still += dt; if (c.still > (lead && lead.s > .7 ? (knot(c) ? 2 : 25) : 1.5 + c.per)) { c.still = 0; if (++c.sn > (lead && lead.s < -.6 && c.off < c.bs - 1 ? 1 : 5)) { c.ghost = 4; c.sn = 0 } else c.sq = 3 } } else if (c.v > 1.5) c.still = c.sn = 0; if (c.ghost > 0) c.ghost -= dt;
   // hráč stojí v ceste: po chvíli ho obísť
-  if (c.dodge > 0) c.dodge -= dt; else if (c.v < .4 && lead && lead.e === PE && !PE.hold && PE.idle > (lead.s > .7 ? 3 : 1)) { c.bored = (c.bored || 0) + dt; if (c.bored > (lead.s > .7 ? 3.5 : 1)) { c.dodge = 6; c.ghost = 6; c.side = lead.l > c.off ? -1 : 1; c.bored = 0 } } else c.bored = 0;
+  if (c.dodge > 0) c.dodge -= dt; else if (c.v < .4 && lead && lead.e === PE && !PE.hold && PE.idle > (lead.s > .7 ? 3 : 1)) { c.bored = (c.bored || 0) + dt; if (c.bored > (c.nejde ? 5 : 22)) { c.dodge = 6; c.ghost = 6; c.side = lead.l > c.off ? -1 : 1; c.bored = 0 } } else c.bored = 0;
   // do vedľajšieho pruhu: najprv smerovka, potom plynulý oblúk; keď sa miesto medzitým zaplnilo, ostane kde je
   if (c.lv !== c.lane && lve === c.lane) { if (!c.p.some((p, k) => k && p.c > c.s - 22 && c.p[k - 1].c < c.s + 22 && lanes(p.w, p.d) !== nl)) { c.lv = c.lane; c.pro = false } } else if (lve !== c.lane && c.lt > (c.ot ? Math.min(.5, vo.sm) : vo.sm)) { if (!c.ot && c.lane < nl && (!free(laneOff(w, c.lane), 5, 5) || c.p.some((p, k) => k && p.c > c.s - 14 && c.p[k - 1].c < c.s + 12 + c.v * 3 && lanes(p.w, p.d) !== nl))) { c.lane = lve; c.lt = 0 } else { naPruh(c, c.lane, nl); c.bs = pruh(c, at(c, c.s).j, c.s) } }
-  { let t = (c.hug > 0 && nl === 1 && !c.ot ? .75 : 0) + (c.dodge > 1.5 ? c.side * 2.1 : 0) + (onc1 && w.n === 1 && two ? cl(w.w / 2 - 1 - c.bs, 0, .45) : 0); if (zk > 0) t += (zo - c.bs - t) * zk; let von = false; if (!c.ot && c.dodge <= 0 && zk <= 0) { const m = c.s + c.L * .3 + c.hw * .4, f = at(c, m), k = f.w.w / 2 - c.W / 2 - .1, o = pruh(c, f.j, m), h0 = Math.min(0, -k - o), h1 = Math.max(0, k - o); if (c.uh > 0 && !w.rb) t = c.us > 0 ? Math.min(h1, 1.7) : two ? Math.max(h0, -.35) : Math.max(h0, -1.2); if (c.dl < h0 - .05 || c.dl > h1 + .05) { von = true; t = cl(t, h0, h1) } } const d = t - c.dl, sl = von || c.dodge > 0 || zk > 0 || c.uh > 0, am2 = sl ? 1.8 : c.ot ? 1.3 + R * .6 : .85 + R * .6, vm = Math.min(sl ? 1.9 : c.ot ? 2 + R * .6 : 1.45 + R * .7, c.v * (sl ? .42 : .2)), vt = Math.sign(d) * Math.min(vm, Math.sqrt(1.2 * am2 * Math.abs(d)), Math.abs(d) * 2.5); c.ov = cl(c.ov + cl(vt - c.ov, -am2 * 1.5 * dt, am2 * 1.5 * dt), -vm, vm); c.dl += c.ov * dt; c.off = c.bs + c.dl }
+  { let t = (c.hug > 0 && nl === 1 && !c.ot ? .75 : 0) + (c.dodge > 1.5 ? c.side * 2.1 : 0) + (onc1 && w.n === 1 && two ? cl(w.w / 2 - 1 - c.bs, 0, .45) : 0); if (zk > 0) t += (zo - c.bs - t) * zk; let von = false; if (ob1 || c.obr) t = ob1 ? ob1.t : 0; else if (!c.ot && c.dodge <= 0 && zk <= 0) { const m = c.s + c.L * .3 + c.hw * .4, f = at(c, m), k = f.w.w / 2 - c.W / 2 - .1, o = pruh(c, f.j, m), h0 = Math.min(0, -k - o), h1 = Math.max(0, k - o); if (c.uh > 0 && !w.rb) t = c.us > 0 ? Math.min(h1, 1.7) : two ? Math.max(h0, -.35) : Math.max(h0, -1.2); if (c.dl < h0 - .05 || c.dl > h1 + .05) { von = true; t = cl(t, h0, h1) } } if (ob1 || c.obr) {      // oblúk podľa prejdenej dráhy: krivosť obmedzuje rejd a bočné zrýchlenie
+      const ds = c.v * dt, d = t - c.dl, k = Math.min(KRIV(c), (ob1 ? 1.9 : 1.4) / Math.max(1, c.v * c.v)), m = Math.sign(d) * Math.min(.75, Math.sqrt(1.5 * k * Math.abs(d)), Math.abs(d) * .5); c.om = cl((c.om || 0) + cl(m - (c.om || 0), -k * ds, k * ds), -.75, .75); c.dl += c.om * ds; c.ov = c.om * c.v; c.obr = ob1 || Math.abs(c.dl) > .12 || Math.abs(c.om) > .02 ? 1 : 0; c.off = c.bs + c.dl } else { c.om = 0; const d = t - c.dl, sl = von || c.dodge > 0 || zk > 0 || c.uh > 0, am2 = sl ? 1.8 : c.ot ? 1.3 + R * .6 : .85 + R * .6, vm = Math.min(sl ? 1.9 : c.ot ? 2 + R * .6 : 1.45 + R * .7, c.v * (sl ? .42 : .2)), vt = Math.sign(d) * Math.min(vm, Math.sqrt(1.2 * am2 * Math.abs(d)), Math.abs(d) * 2.5); c.ov = cl(c.ov + cl(vt - c.ov, -am2 * 1.5 * dt, am2 * 1.5 * dt), -vm, vm); c.dl += c.ov * dt; c.off = c.bs + c.dl } }
   // smerovky a brzdy
   let tn = 0; for (let j = Math.max(1, at(c, c.s).j - 1); j < c.p.length - 1; j++) { const q = c.p[j], e = q.c - c.s; if (e > Math.max(32, c.v * 3.2)) break; if (q.tn && e > -c.L * .5 - 3) { tn = q.tn; break } }
-  const dv = lve !== c.lane && c.lv !== c.lane ? tgt - c.bs : zk > 0 ? 0 : -c.dl, bl = c.stun > 0 ? 3 : zb ? zb : tn ? tn : c.uh > 0 ? (c.us > 0 ? 2 : 1) : c.hug <= 0 && Math.abs(dv) > .5 ? (dv < 0 ? 1 : 2) : 0, on = performance.now() % 760 < 400; c.blk = bl; c.bb = on ? bl : 0;
+  const dv = lve !== c.lane && c.lv !== c.lane ? tgt - c.bs : zk > 0 ? 0 : ob1 ? ob1.t - c.dl : c.ow > .6 && c.v < 6 ? -1 : -c.dl, bl = c.stun > 0 ? 3 : zb ? zb : tn ? tn : c.uh > 0 ? (c.us > 0 ? 2 : 1) : c.hug <= 0 && Math.abs(dv) > .5 ? (dv < 0 ? 1 : 2) : 0, on = performance.now() % 760 < 400; c.blk = bl; c.bb = on ? bl : 0;
   c.brOn = c.acc < -.9 || c.v < .3;
 }
 // Trúbenie na hráča, keď niečo vyparatí
@@ -259,7 +307,9 @@ function naCervenu(dt) {
 }
 function update(dt, pe, cam, signal, on) {
   PE = pe; sig = signal; PE.idle = Math.abs(PE.v) < .5 ? (PE.idle || 0) + dt : 0; const cf = [Math.sin(cam), Math.cos(cam)]; ZN.tick(dt); { const q = SV.near(PE.x, PE.z); PE.cw = q.d < 1 ? q.w : null } naCervenu(dt);
-  PE.hold = PE.idle > 0 && (ZN.red(PE.x, PE.z, PE.fx, PE.fz, 16) >= 0 || VLAK.red(PE.x, PE.z, PE.fx, PE.fz, 16) >= 0 || cars.some(c => { if (!c.on || !c.hold) return false; const dx = c.x - PE.x, dz = c.z - PE.z, a = dx * PE.fx + dz * PE.fz; return a > 0 && a < 16 && Math.abs(dx * PE.fz - dz * PE.fx) < 2.5 }));
+  PE.hold = PE.idle > 0 && (ZN.red(PE.x, PE.z, PE.fx, PE.fz, 16) >= 0 || VLAK.red(PE.x, PE.z, PE.fx, PE.fz, 16) >= 0 || cars.some(c => { if (!c.on || !c.hold || zastavka(c)) return false; const dx = c.x - PE.x, dz = c.z - PE.z, a = dx * PE.fx + dz * PE.fz; return a > 0 && a < 16 && Math.abs(dx * PE.fz - dz * PE.fx) < 2.5 }));
+  // hráč stojí v rade za inými čakajúcimi autami: neobchádzať ho hneď
+  PE.rada = PE.idle < 15 && cars.some(c => { if (!c.on || c.v > 1 || c.stun > 0 || zastavka(c) || c.fx * PE.fx + c.fz * PE.fz < .6) return false; const dx = c.x - PE.x, dz = c.z - PE.z, a = dx * PE.fx + dz * PE.fz; return a > 0 && a < 6 + (c.L + PE.L) / 2 && Math.abs(dx * PE.fz - dz * PE.fx) < 1.8 });
   for (const c of cars) if (c.on) predpoved(c);
   for (const c of cars) {
     if (!c.on) { if (on) spawn(c, pe.x, pe.z, cf, update.warm ? 220 : 60); continue }

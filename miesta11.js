@@ -11,7 +11,7 @@
   const uroven = (K, F) => Math.max(SV.hAt(...K.bod(F, F.l / 2, 1.5)), K.hi - 1.8) + .1;
   const steny = (K, y0, y1, k, H = {}, l = 'om') => { for (let i = 0; i < K.p.length; i++) { const F = K.F(i); if (F.l > .05) K.stena(F, 0, F.l, y0, y1, H[i] || [], l, typeof k === 'function' ? k(i) : k) } };
   // voľne stojaci úsek plota kopírujúci terén; kus(F, spodok) kreslí jeden diel
-  const usek = (K, a, b, kus, krok = 2.4) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / krok)); for (let i = 0; i < n; i++) { const p = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], F = seg(p(i / n), p((i + 1) / n)); kus(F, SV.hAt(...K.bod(F, F.l / 2, 0))) } K.tuhyF(seg(a, b), 0, l, -.15, .15) };
+  const usek = (K, a, b, kus, krok = 2.4, pevny = 0) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / krok)); for (let i = 0; i < n; i++) { const p = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], F = seg(p(i / n), p((i + 1) / n)); g = SV.hAt(...K.bod(F, F.l / 2, 0)); if (pevny) kus(F, g); else K.krehke(K.bod(F, 0, 0), K.bod(F, F.l, 0), null, 5, () => kus(F, g), { ub: .08 }) } K.tuhyF(seg(a, b), 0, l, -.15, .15); if (!pevny) K.ch.cols[K.ch.cols.length - 1].kr = 1 };
   const stlpik = (K, x, z, k = '#cdb98f', h = 1.6, s = .42) => { const F = seg([x, z - s / 2], [x, z + s / 2]), g = SV.hAt(X0 + x, Z0 + z); K.kv('om', F, 0, s, g - .2, g + h, -s / 2, s / 2, k, 2); K.kv('v', F, -.05, s + .05, g + h, g + h + .09, -s / 2 - .05, s / 2 + .05, '#a8976f', 2); for (let y = .2; y < h; y += .2) K.kv('vn', F, -.008, s + .008, g + y, g + y + .012, -s / 2 - .008, s / 2 + .008, '#8d7c58', 2) };
   const zivy = (K, a, b, h, r = .6, k = '#3c6a2c') => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(l / (r * 1.2)); for (let i = 0; i <= n; i++) { const t = i / n, x = X0 + a[0] + (b[0] - a[0]) * t, z = Z0 + a[1] + (b[1] - a[1]) * t; K.krik(x, z, r, h * (.96 + (i * 7 % 5) * .02), i % 3 ? k : '#457534', SV.hAt(x, z) - .1, 2) } };
   // strihaný živý plot: hranaté diely s mierne rôznou výškou a odtieňom
@@ -33,11 +33,11 @@
   };
   const KAM = '#b09b75', SPAR = '#8c7956';
   // murovaný stĺpik zo štiepaného pieskovca so šikmou čiapkou
-  const pilier = (K, x, z, h = 1.42, s = .46) => {
+  const pilier = (K, x, z, h = 1.42, s = .46) => K.krehke([X0 + x, Z0 + z - s / 2], [X0 + x, Z0 + z + s / 2], h, 6, () => {
     const F = seg([x, z - s / 2], [x, z + s / 2]), g = SV.hAt(X0 + x, Z0 + z), n = Math.round(h / .2); K.kv('v', F, .012, s - .012, g - .4, g + h, -s / 2 + .012, s / 2 - .012, SPAR, 2);
     for (let i = 0; i < n; i++) { const y = g + h * i / n, y2 = g + h * (i + 1) / n - .014, m = i % 2 ? s * .4 : s * .62, k = ['#b09b75', '#b8a582', '#a89068', '#b29e7a'][(i * 3 + (x * 5 | 0) & 3)], k2 = ['#b5a27e', '#aa946c', '#b09b75'][(i + (z | 0) + 9) % 3]; K.kv('v', F, 0, m - .007, y, y2, -s / 2, s / 2, k, 2); K.kv('v', F, m + .007, s, y, y2, -s / 2, s / 2, k2, 2) }
     K.kv('v', F, -.05, s + .05, g + h, g + h + .07, -s / 2 - .05, s / 2 + .05, '#877652', 2); K.kv('v', F, .06, s - .06, g + h + .07, g + h + .12, -s / 2 + .06, s / 2 - .06, '#7c6c4b', 2)
-  };
+  }, { ub: .1 });
   // kamenný múr: rady kameňov rôznej dĺžky a odtieňa
   const kamen = (K, F, g, h, d = .14, r = .2) => { K.kv('v', F, 0, F.l, g - .4, g + h - .01, -d + .012, d - .012, SPAR, 2); for (let y = 0, i = Math.abs(F.x * 3 | 0); y < h - .05; y += r, i++) { let u = 0, j = i * 3; while (u < F.l - .01) { const w = Math.min(F.l - u, .32 + (j * 7 % 5) * .07), e = u + w > F.l - .12 ? F.l : u + w; K.kv('v', F, u, e - .012, g + y, g + Math.min(h, y + r) - .012, -d, d, ['#b09b75', '#b6a380', '#a58e68', '#ad9978', '#a09076'][j % 5], 2); u = e; j++ } } K.kv('v', F, 0, F.l, g + h, g + h + .06, -d - .04, d + .04, '#877652', 2) };
   const laty = (K, F, g, y0, k = '#e6e8e8') => { for (let i = 0; i < 4; i++) K.kv('v', F, .03, F.l - .03, g + y0 + .08 + i * .19, g + y0 + .19 + i * .19, -.02, .02, k, 2); for (const u of [.03, F.l - .08]) K.kv('v', F, u, u + .05, g + y0, g + y0 + .78, -.032, .032, k, 2) };
@@ -110,10 +110,10 @@
     for (let i = 1; i < 6; i++) K.kv('vn', A, .1, l - .1, y - .02, y + .001, -d * i / 6 - .02, -d * i / 6 + .02, '#cfc3a6', 2);
     const nohy = [[l - .14, -.15], [l - .14, -d / 2], [l - .3, -d + .75], [.16, -.15], [l / 2, -d + .75]]; for (const [u, n] of nohy) { const [x, z] = K.bod(A, u, n), g = SV.hAt(x, z); K.kv('v', A, u - .08, u + .08, g - .3, y, n - .08, n + .08, u < 1 ? km : si, 2); const X = [[-.1, -.1], [.1, -.1], [.1, .1], [-.1, .1]].map(q => [x + q[0], z + q[1]]); K.tuhy(X, 2) }
     // južná stena z vodorovných dosiek
-    { const S = seg([-11.7, 21.2], [-21, 20.25]), g = PY; usek(K, [-11.7, 21.2], [-21, 20.25], (E, q) => K.kv('om', E, 0, E.l, PY - .7, Math.max(PY + .3, SV.hAt(...K.bod(E, E.l / 2, .5)) + .12), -.13, .13, '#b9b5ac', 2), 1.6); K.kv('dr', S, 0, S.l, g + .25, y + .02, -.06, .06, '#6e4c38', 2); K.tuhyF(S, 0, S.l, -.1, .1); for (let u = 0; u < S.l; u += 2.3) K.kv('v', S, u, u + .08, g + .3, y, -.13, -.06, '#6b4936', 2) }
+    { const S = seg([-11.7, 21.2], [-21, 20.25]), g = PY; usek(K, [-11.7, 21.2], [-21, 20.25], (E, q) => K.kv('om', E, 0, E.l, PY - .7, Math.max(PY + .3, SV.hAt(...K.bod(E, E.l / 2, .5)) + .12), -.13, .13, '#b9b5ac', 2), 1.6, 1); K.kv('dr', S, 0, S.l, g + .25, y + .02, -.06, .06, '#6e4c38', 2); K.tuhyF(S, 0, S.l, -.1, .1); for (let u = 0; u < S.l; u += 2.3) K.kv('v', S, u, u + .08, g + .3, y, -.13, -.06, '#6b4936', 2) }
     // nízky múrik a sivé laty na severnej a východnej strane
     // drží svah, preto je vzadu vyšší
-    const bok = F => { const h = Math.max(.45, Math.max(...[.1, .5, .9].map(t => SV.hAt(...K.bod(F, F.l * t, .75)))) - PY + .22); kamen(K, F, PY, h, .2); laty(K, F, PY, h + .05, si) }; usek(K, bP(l, -.25), bP(l, -9.05), bok, 1.76); usek(K, bP(l, -9.05), bP(0, -9.05), bok, 1.81);
+    const bok = F => { const h = Math.max(.45, Math.max(...[.1, .5, .9].map(t => SV.hAt(...K.bod(F, F.l * t, .75)))) - PY + .22); kamen(K, F, PY, h, .2); laty(K, F, PY, h + .05, si) }; usek(K, bP(l, -.25), bP(l, -9.05), bok, 1.76, 1); usek(K, bP(l, -9.05), bP(0, -9.05), bok, 1.81, 1);
     // solárne panely v dvoch radoch
     for (const n of [-1.1, -5.3]) for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) { const u = .5 + i * 1.08, a = n - j * 1.72, c = a - 1.66, h0 = y + .72, h1 = y + .92; K.sikma('gl', STAV.P(A, u, h0, a), STAV.P(A, u, h0, c), STAV.P(A, u + 1, h1, c), STAV.P(A, u + 1, h1, a), [0, 1, 0], '#14203a'); for (const [p, q] of [[[u, h0, a], [u, h0, c]], [[u + 1, h1, a], [u + 1, h1, c]], [[u, h0, a], [u + 1, h1, a]], [[u, h0, c], [u + 1, h1, c]]]) K.tyc(STAV.P(A, ...p), STAV.P(A, ...q), .02, '#c3c8cb'); K.kv('vn', A, u + .9, u + .95, y + .6, h1, c + .1, c + .15, '#9aa0a3', 2); K.kv('vn', A, u + .9, u + .95, y + .6, h1, a - .15, a - .1, '#9aa0a3', 2) }
     // biely múr so zeleným pletivom ku susednej záhrade

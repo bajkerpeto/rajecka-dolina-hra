@@ -140,5 +140,18 @@ const ZVUK = (() => {
       },
     };
   }
-  return { vyber, motor, AUTO, OBYC, DRUH, NAHR, get sada() { return sada } };
+  // Píšťala Rajeckej Anče (jednotka 813): takmer čistý hvizd 848 Hz dlhý 1,1 s, zmeraný z jázd na trati Rajec – Žilina.
+  // Tón po fúknutí krátko dobehne nahor, na konci klesne; 3. a 5. harmonická sú silnejšie než 2. a 4. (krytá píšťala), k tomu syčanie vzduchu.
+  function pistala(c, kam, sila, t = 1.1) {
+    const T = c.currentTime + .01, K = T + t, F = 848, g = c.createGain(); g.connect(kam);
+    g.gain.setValueAtTime(0, T); g.gain.linearRampToValueAtTime(sila * 1.06, T + .05); g.gain.linearRampToValueAtTime(sila, T + .16); g.gain.setValueAtTime(sila, K); g.gain.setTargetAtTime(0, K, .035);
+    const vlna = c.createPeriodicWave(new Float32Array(6), new Float32Array([0, 1, .04, .13, .015, .04])), o = c.createOscillator(); o.setPeriodicWave(vlna);
+    o.frequency.setValueAtTime(F * .955, T); o.frequency.exponentialRampToValueAtTime(F * 1.006, T + .07); o.frequency.linearRampToValueAtTime(F, T + .25); o.frequency.setValueAtTime(F, K); o.frequency.linearRampToValueAtTime(F * .97, K + .12);
+    const b = c.createBuffer(1, Math.ceil(c.sampleRate * (t + .4)), c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const s = c.createBufferSource(); s.buffer = b;
+    // vzduch: úzky pás okolo tónu ho jemne rozochveje, široký hore syčí
+    for (const [f, q, v] of [[F, 14, .32], [F * 3, 1.2, .05]]) { const p = c.createBiquadFilter(), h = c.createGain(); p.type = 'bandpass'; p.frequency.value = f; p.Q.value = q; h.gain.value = v; s.connect(p); p.connect(h); h.connect(g) }
+    o.connect(g); for (const x of [o, s]) { x.start(T); x.stop(K + .35) } o.onended = () => g.disconnect();
+  }
+  return { vyber, motor, pistala, AUTO, OBYC, DRUH, NAHR, get sada() { return sada } };
 })();

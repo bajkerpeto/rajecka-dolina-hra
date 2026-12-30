@@ -68,7 +68,7 @@ const M4 = new T.Matrix4(), eX = new T.Vector3(), eY = new T.Vector3(), eZ = new
 const chAt = (x, z) => SV.chunks.get(SV.key(x / SV.CH | 0, z / SV.CH | 0));
 const vjazd = (c, x, z, m) => c.vj && c.vj.some(([X, Z, nx, nz, a, e]) => { const d = (x - X) * nx + (z - Z) * nz; return d > a - m && d < e + m && Math.abs((z - Z) * nx - (x - X) * nz) < 1.35 + m });
 const dom = (c, x, z, m) => c.cols.some(o => x > o.x0 - m && x < o.x1 + m && z > o.z0 - m && z < o.z1 + m);
-const plot = (c, x, z) => c.fen && c.fen.some(f => { const dx = x - f[0], dz = z - f[1]; if (Math.abs(dx) + Math.abs(dz) > 3) return false; const ux = Math.cos(f[4]), uz = -Math.sin(f[4]); return Math.abs(dx * uz - dz * ux) < .5 && Math.abs(dx * ux + dz * uz) < 1.6 });
+const plot = (c, x, z) => c.kre && c.kre.some(f => { if (!f.l) return false; const dx = x - f.x, dz = z - f.z; if (Math.abs(dx) + Math.abs(dz) > 3) return false; const { ux, uz } = f; return Math.abs(dx * uz - dz * ux) < .5 && Math.abs(dx * ux + dz * uz) < 1.6 });
 const vec = (x, y, z, a, sx, sy, sz, c, d) => { const C = Math.cos(a), S = Math.sin(a); return { x, y, z, m: [C * sx, 0, -S * sx, 0, sy, 0, S * sz, 0, C * sz], c, d } };
 // Políčko 30 x 30 m trávy mimo obcí
 function bunka(I, J) {

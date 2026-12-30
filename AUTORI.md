@@ -84,6 +84,23 @@ The heights of the buildings and the flat roofs in `mapa.json` come from the air
 - Laser scanning data: **LLS: ÚGKK SR** (Úrad geodézie, kartografie a katastra Slovenskej republiky)
 - Buildings made from it: [Freemap Slovakia](https://www.freemap.sk/) ([data](https://download.freemap.sk/lidar-budovy/))
 
+## Photos used to look at the buildings of Žilina
+
+The houses on Mariánske námestie, the church of St Paul with the monastery and the blocks of flats and houses at the Žilina start place (`miesta10.js`) were drawn by hand in code from these photos. The photos themselves are not in the game or in the repository.
+
+- Square 2026, 3 photos: [photo 1](https://commons.wikimedia.org/wiki/File:Mari%C3%A1nske_Square_in_%C5%BDilina,_Slovakia,_Wednesday,_August_5,_2026_-_03.jpg), [photo 2](https://commons.wikimedia.org/wiki/File:Mari%C3%A1nske_Square_in_%C5%BDilina,_Slovakia,_Wednesday,_August_5,_2026_-_05.jpg), [photo 3](https://commons.wikimedia.org/wiki/File:Mari%C3%A1nske_Square_in_%C5%BDilina,_Slovakia,_Wednesday,_August_5,_2026_-_07.jpg) by Oto Zapletal, CC BY 4.0
+- Square 2026: [photo](https://commons.wikimedia.org/wiki/File:Mari%C3%A1nsk%C3%A9_n%C3%A1mestie,_%C5%BDilina,_okres_%C5%BDilina,_%C5%BDilinsk%C3%BD_kraj,_Slovensko_02.jpg) by Fry72 (Karel Frydrýšek), CC BY-SA 4.0
+- St Paul's church: [photo](https://commons.wikimedia.org/wiki/File:Church_of_the_Conversion_of_Saint_Paul_in_%C5%BDilina_2022_(cropped).jpg) by Vegetator, CC BY-SA 4.0
+- St Paul's church: [photo](https://commons.wikimedia.org/wiki/File:%C5%BDilina_-_kostol_Obr%C3%A1tenia_sv._Pavla_-_2016.JPG) by Patrik Kunec, CC BY-SA 4.0
+- Monastery and houses (house 7: no author given on the page): [photo 1](https://commons.wikimedia.org/wiki/File:Zilina,_Marianske_namestie_23(klastor_jezuitov).jpg), [photo 2](https://commons.wikimedia.org/wiki/File:Zilina_Marianske_namestie_2.jpg), [photo 3](https://commons.wikimedia.org/wiki/File:Zilina_Marianske_namestie_3.jpg), [photo 4](https://commons.wikimedia.org/wiki/File:Zilina_Marianske_namestie_7.jpg), [photo 5](https://commons.wikimedia.org/wiki/File:Zilina_Marianske_namestie_8.jpg), [photo 6](https://commons.wikimedia.org/wiki/File:Zilina_Marianske_namestie_13.jpg), [photo 7](https://commons.wikimedia.org/wiki/File:Zilina_Marianske_namestie_14.jpg) by julo, CC BY-SA 3.0
+- Houses: [photo 1](https://commons.wikimedia.org/wiki/File:Zilina_Marianske_namestie_9.jpg), [photo 2](https://commons.wikimedia.org/wiki/File:Zilina_Marianske_namestie_10.jpg), [photo 3](https://commons.wikimedia.org/wiki/File:Zilina_Marianske_namestie_16.jpg), [photo 4](https://commons.wikimedia.org/wiki/File:Zilina_Marianske_namestie_17.jpg), [photo 5](https://commons.wikimedia.org/wiki/File:Zilina_Marianske_namestie_18.jpg) by julo, CC BY-SA 4.0
+- Old town hall: [photo](https://commons.wikimedia.org/wiki/File:Old_town_hall_of_Zilina.jpg) by Krzysztof Golik, CC BY-SA 4.0
+- Old town hall: [photo](https://commons.wikimedia.org/wiki/File:%C5%BDilina,_Mestsk%C3%A1_radnica_(2).JPG) by Andrew Shadura, CC BY-SA 3.0
+- Street panoramas of Mariánske námestie, 28 August 2026: molesnanik on [Mapillary](https://www.mapillary.com/app/?pKey=1604811621222342), CC BY-SA 4.0
+- Mostná street (I/60) at the Žilina start place, June 2025: bct on [Mapillary](https://www.mapillary.com/app/?pKey=748271980963488), CC BY-SA 4.0
+- Mostná street (I/60) and the Rondel bridge, 7 April 2024: t_ja for Freemap Slovakia on [Mapillary](https://www.mapillary.com/app/?pKey=917733623494892), CC BY-SA 4.0
+- Flats east of the Rondel bridge, 31 May 2023: wegavision on [Mapillary](https://www.mapillary.com/app/user/wegavision), CC BY-SA 4.0
+
 ## Sounds
 
 The engine of the Audi RS 6 (`zvuk/rs6.mp3`, `rs6.json`) is made from recordings of a Ferrari F40 LM (1991). They were cut into loops, evened out and levelled by `nastroje/zvuk_auta.py`:

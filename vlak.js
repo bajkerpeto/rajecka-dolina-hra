@@ -16,7 +16,7 @@ function track() {
     for (const [b, q] of N.get(kk)) for (const f of [1, -1]) { const o = L[b], r = q + f; let cs = 1; if (r >= 0 && r < o.x.length) { const ex = o.x[r] - o.x[q], ez = o.z[r] - o.z[q]; cs = (dx * ex + dz * ez) / l / (Math.hypot(ex, ez) || 1); if (cs < .8) continue } else if (kk !== end) continue; const t = id(b, q, f), nc = c + l + (1 - cs) * 200; if (nc < (D.get(t) ?? 1e9)) { D.set(t, nc); F.set(t, n); push(nc, t) } } }
   const R = []; for (let n = e; n !== null && n !== undefined; n = F.get(n)) { const m = n >> 1, w = L[m >> 12], i = m & 4095; R.push([w.x[i], w.z[i], w.y[i]]) } R.reverse(); for (const p of R) { const q = P[P.length - 1]; if (q && Math.hypot(p[0] - q[0], p[1] - q[1]) < .3) continue; S.push(q ? S[S.length - 1] + Math.hypot(p[0] - q[0], p[1] - q[1]) : 0); P.push(p) }
 }
-function pos(d) { d = cl(d, 0, S[S.length - 1] - .01); let a = 0, b = S.length - 1; while (b - a > 1) { const m = a + b >> 1; if (S[m] <= d) a = m; else b = m } const t = (d - S[a]) / (S[b] - S[a] || 1), p = P[a], q = P[b]; return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t + .3] }
+function pos(d) { d = cl(d, 0, S[S.length - 1] - .01); let a = 0, b = S.length - 1; while (b - a > 1) { const m = a + b >> 1; if (S[m] <= d) a = m; else b = m } const t = (d - S[a]) / (S[b] - S[a] || 1), p = P[a], q = P[b]; const x = p[0] + (q[0] - p[0]) * t, z = p[1] + (q[1] - p[1]) * t; return [x, z, p[2] + (q[2] - p[2]) * t + .21 + SV.zdvih(x, z)] }
 
 // ---------- vozeň: +z je kabína ----------
 function wagon(txt, front) {
