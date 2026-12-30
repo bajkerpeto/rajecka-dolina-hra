@@ -3,14 +3,15 @@
 <meta name="robots" content="noindex">
 <title>Rajecká dolina: jazda</title>
 <meta name="claude:search" content="3D hra v prehliadači, v ktorej sa jazdí autom po skutočných cestách z Rajca cez Zbyňov, Rajecké Teplice a Lietavskú Lúčku až do Žiliny. Hráč si vyberie auto, farbu, miesto štartu a dennú dobu, predbieha premávku, trúbi, bliká a tankuje na troch pumpách. Pohľad spoza auta alebo z miesta vodiča. Jazdný simulátor, open world, autíčka, driving game, map of Žilina region.">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;700;800&display=swap">
 <style>
 :root{color-scheme:dark;--b:#0b4a9b;--d:#0a2342;--y:#ffd200;--w:#fff}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+*{touch-action:pan-x pan-y;-webkit-touch-callout:none}
 html,body{height:100%;margin:0;overflow:hidden;background:#071a33;color:#fff;font:600 16px/1.4 Overpass,"Segoe UI",Arial,sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;border-radius:8px;touch-action:manipulation}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;border-radius:8px;touch-action:pan-x pan-y}
 button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 #load{position:fixed;inset:0;background:#071a33;z-index:9;overflow:hidden;transition:opacity .7s,visibility .7s}
 #load figure{position:absolute;inset:0;margin:0;opacity:0;animation:zaber var(--celk) linear infinite;animation-delay:var(--od)}
@@ -88,6 +89,9 @@ body.menu #menu{display:flex;flex-direction:column;gap:14px;inset:auto 0 0;heigh
 <canvas id="c" aria-label="Pohľad na cestu"></canvas>
 <div id="load"><div id="zabery"></div><h1>Rajecká dolina: jazda</h1><div id="stav"><span id="tip"></span><span id="ltxt" role="status">Pripravujem cestu</span><i><b id="lbar"></b></i></div></div>
 <script>
+// stránka sa na iPade a telefóne nesmie zväčšiť: ani dvojitým ťuknutím, ani dvoma prstami (Safari nastavenie vo viewport neposlúcha)
+for (const t of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault() }, { passive: false });
 // Obrázky počas načítavania: striedajú sa čisto cez CSS, lebo skript je vtedy zaneprázdnený. Fotí ich _foto.js.
 {
   const Z = [['rajec', 'Bavorská šelka v Rajci', 'BMW M3 na námestí pred radnicou', 78], ['aphrodite', 'Rajecké Teplice', 'Porsche 911 pri Aphrodite', 33], ['zilina', 'Žilina', 'Audi RS 6 pod katedrálou', 30], ['policia', 'Nočná hliadka', 'Superb v civile zapol majáky', 78], ['dolina', 'Rajecká dolina', 'Land Cruiser na ceste do Žiliny', 30], ['teplice', 'Stred Teplíc', 'Lexus IS 350 pred mestským úradom', 78], ['lucka', 'Lietavská Lúčka', 'Octavia RS pri cementárni', 33], ['noc', 'Noc v Žiline', 'Nissan GT-R pred hotelom Slovakia', 78]];
@@ -144,6 +148,7 @@ body.menu #menu{display:flex;flex-direction:column;gap:14px;inset:auto 0 0;heigh
 <script src="miesta9.js"></script>
 <script src="miesta10.js"></script>
 <script src="miesta11.js"></script>
+<script src="teplice2.js"></script><script src="domy.js"></script>
 <script src="podniky.js"></script>
 <script src="znacky.js"></script>
 <script src="auta.js"></script>

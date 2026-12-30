@@ -20,8 +20,8 @@ const U = {
   uHo: { value: new Float32Array(48) },                    // farba oblohy pri obzore v 16 smeroch: do nej sa stráca diaľka
   uLa: { value: Array.from({ length: 6 }, () => new T.Vector4()) }
 };
-// Povrchy z fotiek (textury/, pozri AUTORI.md): meno a skutočná šírka fotky v metroch. FOTO: 1 hlavné cesty a parkoviská, 2 vedľajšie cesty, 3 tráva, 4 omietka, 5 škridla, 6 chodník
-const FOTKY = [['asphalt_04', 4.04, 1.7, [.247, .231, .218]], ['asphalt_02', 3, 1.1, [.114, .113, .1]], ['zem', 2, .9, [.328, .241, .106], 3], ['steny', 3, 1.2, 0, 4], ['strechy', 2.6, 1.2, 0, 2], ['concrete_pavement', 1.8, 1.4, [.22, .18, .137]]];
+// Povrchy z fotiek (textury/, pozri AUTORI.md): meno a skutočná šírka fotky v metroch. FOTO: 1 hlavné cesty a parkoviská, 2 vedľajšie cesty, 3 tráva, 4 omietka, 5 škridla, 6 chodník; tehla a kameň majú FOTO 4 a TEH 1, 2
+const FOTKY = [['asphalt_04', 4.04, 1.7, [.247, .231, .218]], ['asphalt_02', 3, 1.1, [.114, .113, .1]], ['zem', 2, .9, [.328, .241, .106], 3], ['steny', 3, 1.2, 0, 4], ['strechy', 2.6, 1.2, 0, 2], ['concrete_pavement', 1.8, 1.4, [.22, .18, .137]], ['tehla', 1.4, 1.2, 0, 2]];
 const ft1 = (...c) => { const t = new T.DataTexture(new Uint8Array(c), 1, 1); t.needsUpdate = true; return t }, F0n = ft1(128, 128, 230, 255), F0f = ft1(128, 128, 128, 255), ftV = c => { const t = new T.DataArrayTexture(new Uint8Array([...c, ...c, ...c]), 1, 1, 3); t.needsUpdate = true; return t }, F0 = FOTKY.map(q => q[4] ? { n: ftV([128, 128, 230, 255]), f: ftV([128, 128, 128, 255]) } : ({ n: F0n, f: q[3] ? ft1(...q[3].map(v => v * 255), 255) : F0f }));   // štvrtá hodnota = priemerná farba farebnej fotky, vypíše ju nastroje/textury.py; piata = počet vrstiev (fotky pod sebou v jednom obrázku, farba delená priemerom)
 FOTKY.forEach((q, i) => { U[`uF${i + 1}n`] = { value: F0[i].n }; U[`uF${i + 1}f`] = { value: F0[i].f } }); U.uFb = { value: 0 }; U.uFc = { value: new T.Vector3() }; U.uFp = { value: Array.from({ length: 4 }, () => new T.Vector2()) };
 { const o = T.UniformsUtils.clone; T.UniformsUtils.clone = u => Object.assign(o(u), U) }
@@ -108,7 +108,10 @@ const ODRAZ = `
 #ifndef FOTO
 #define FOTO 0
 #endif
-${FOTKY.map((q, i) => `#if FOTO==${i + 1}\nuniform ${q[4] ? 'mediump sampler2DArray' : 'sampler2D'} uF${i + 1}n,uF${i + 1}f;uniform vec3 uFc;uniform vec2 uFp[4];uniform float uFb;\n#define FTN uF${i + 1}n\n#define FTF uF${i + 1}f\n#define FTM ${q[1].toFixed(2)}\n#define FTS ${q[2].toFixed(2)}\n${q[3] ? `#define FTC vec3(${q[3]})\n` : ''}#endif`).join('\n')}
+#ifndef TEH
+#define TEH 0
+#endif
+${FOTKY.map((q, i) => `#if FOTO==${i === 6 ? '4&&TEH>0' : i === 3 ? '4&&TEH==0' : i + 1}\nuniform ${q[4] ? 'mediump sampler2DArray' : 'sampler2D'} uF${i + 1}n,uF${i + 1}f;uniform vec3 uFc;uniform vec2 uFp[4];uniform float uFb;\n#define FTN uF${i + 1}n\n#define FTF uF${i + 1}f\n#define FTM ${q[1].toFixed(2)}\n#define FTS ${q[2].toFixed(2)}\n${q[3] ? `#define FTC vec3(${q[3]})\n` : ''}#endif`).join('\n')}
 uniform samplerCube uSon;uniform vec4 uSonP;uniform sampler2D uOb;uniform mat4 uObM;uniform vec4 uObP;uniform sampler2D uDe;uniform vec3 uZe,uZs;uniform vec4 uDf;
   // slnko sa odráža od zeme nahor a od osvetlených stien naproti, preto tienisté steny nie sú ploché
   vec3 zeme(vec3 n){return uZe*((.5-.5*n.y)*1.3+max(0.,-dot(n.xz,uZs.xz))*(1.-.5*abs(n.y)));}
@@ -156,12 +159,20 @@ float zKov=0.,zMa=0.;
   float kod=vDv.z;fM*=smoothstep(.5,.7,min(sampledDiffuseColor.r,min(sampledDiffuseColor.g,sampledDiffuseColor.b)));
 #endif
   if(kod>5.&&kod<15.){fN=vec3(.5,.5,.42);zKov=1.;}
+#if TEH>0
+  else{float L=float(TEH-1);if(TEH==2)q*=.56;      // tehla (0) a kameň (1) majú vlastné fotky
+#else
   else{float L=kod>15.?3.:hz<.45?2.:0.;q+=se*vec2(3.7,1.9);
+#endif
     fN=texture(FTN,vec3(q,L),uFb).rgb;f=texture(FTF,vec3(q,L),uFb).rgb;f*=f*4.;
     float n1=texture2D(uDe,pm*.045+se).b-.5,n2=texture2D(uDe,pm*.19+se).b-.5;
+#if TEH==0
     if(L<.5){vec3 g=texture(FTF,vec3(q*.27+.4,0.),uFb).rgb;f*=mix(vec3(1.),g*g*4.,.7);f=mix(vec3(1.),max(f,vec3(.72)),min(1.,.5+.35*step(.7,se)+st));   // väčšina domov je udržiavaná
       if(st>.5){float w=smoothstep(-.04,.1,n1*.7+n2*.8+.12*smoothstep(1.6,.2,hz));vec3 o=texture(FTF,vec3(q*.8,1.),uFb).rgb;f=mix(f*vec3(.95,.93,.9),mix(vec3(.9),o*o*4.,.55),w);fN=mix(fN,texture(FTN,vec3(q*.8,1.),uFb).rgb,w);}}
     if(L>2.5)f=mix(vec3(dot(f,vec3(.333))),f,.3);
+#else
+    f=mix(vec3(dot(f,vec3(.333))),f,.45);
+#endif
     // veľké mäkké rozdiely odtieňa, žiadna stena nie je jednofarebná
     f*=(1.+n1*.42+n2*.16)*(1.+n1*vec3(.13,.02,-.12));
     if(ma>.5&&bl>0.){float si=.4+.8*st+.4*step(.7,se);
@@ -201,7 +212,7 @@ float zKov=0.,zMa=0.;
   vec3 b=texture2D(FTN,r,uFb).rgb;fN=mix(fN,vec3(b.y,1.-b.x,b.z),m);f=mix(f,texture2D(FTF,r,uFb).rgb,m);
 #endif
 #endif
-#if FOTO==5||FOTO==6
+#if FOTO==5||FOTO==6||TEH>0
   // vlastná kresba škridiel a dlaždíc sa nahradí jej priemernou farbou
   vec3 c0=diffuse*texture2D(map,vUv,14.).rgb;
 #ifdef FTC
@@ -346,12 +357,12 @@ function zrno() {   // dlaždicová mapa: sklon do strán, výška, škvrny
   const t = new T.DataTexture(D, n, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = t.needsUpdate = true; t.anisotropy = 4; return t;
 }
 // Fotky sa sťahujú, až keď sa zapne Ultra; dovtedy ich nahradí hladká plocha
-const fotky = () => { const m = SV.mats, t = STAV.mt; return [[m.srv, 1], [m.park, 1], [ZN.mats.patch, 1], [m.res, 2], [m.ground, 3], ...fasady().map(q => [q, 4]), [t.om, 4], [t.dr, 4], [m.roof, 5], [t.sk, 5], [m.walk, 6], [m.walkA, 6], ...Object.keys(m).filter(k => /^r\d/.test(k)).map(k => [m[k], cestaF(k)])].filter(q => q[0]) };
+const fotky = () => { const m = SV.mats, t = STAV.mt; return [[m.srv, 1], [m.park, 1], [ZN.mats.patch, 1], [m.res, 2], [m.ground, 3], ...fasady().map(q => [q, 4]), [t.om, 4], [t.dr, 4], [t.te, 4], [t.ka, 4], [m.roof, 5], [t.sk, 5], [m.walk, 6], [m.walkA, 6], ...Object.keys(m).filter(k => /^r\d/.test(k)).map(k => [m[k], cestaF(k)])].filter(q => q[0]) };
 const cestaF = k => +k[1] > 2 || +k[3] || +k[4] ? 1 : 2;   // cesta s čiarami alebo viacerými pruhmi je hlavná
-function foto(m, k) { if (on) { (m.defines ??= {}).FOTO = k; if (m === STAV.mt.dr) m.defines.FVR = 1; m.needsUpdate = true } }
+function foto(m, k) { if (on) { (m.defines ??= {}).FOTO = k; if (m === STAV.mt.dr) m.defines.FVR = 1; const q = m === STAV.mt.te ? 1 : m === STAV.mt.ka ? 2 : 0; if (q) { m.defines.FVR = 1; m.defines.TEH = q } m.needsUpdate = true } }
 // Keď sa fotka nestiahne alebo sa nezmestí do karty, skúsi sa o 4 sekundy znova, spolu trikrát; potom v polovičnej veľkosti
 let beh = 0; async function nacitajFotky(k = 0, id = ++beh) {
-  let zle = 0; for (let i = 0; i < 6; i++) for (const p of ['n', 'f']) {
+  let zle = 0; for (let i = 0; i < FOTKY.length; i++) for (const p of ['n', 'f']) {
     if (!on || id !== beh) return; const u = U[`uF${i + 1}${p}`], z = F0[i][p]; if (u.value !== z) continue; let g = new Image(); g.src = `textury/${FOTKY[i][0]}_${p}.jpg`;
     try { await g.decode() } catch { zle = 1; continue } if (!on || id !== beh) return;
     if (FOTKY[i][4]) { const v = FOTKY[i][4], n = k > 3 ? g.width >> 1 : g.width, c = document.createElement('canvas'); c.width = n; c.height = n * v; const x = c.getContext('2d'); x.drawImage(g, 0, 0, n, n * v); const t = new T.DataArrayTexture(new Uint8Array(x.getImageData(0, 0, n, n * v).data.buffer), n, n, v); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = t.needsUpdate = true; t.anisotropy = 8; const e = R.getContext(); for (let j = 0; j < 9 && e.getError(); j++); R.initTexture(t); if (e.getError()) { t.dispose(); zle = 1 } else u.value = t; continue }
@@ -360,7 +371,7 @@ let beh = 0; async function nacitajFotky(k = 0, id = ++beh) {
   }
   if (zle && k < 4) setTimeout(() => { if (on && id === beh) nacitajFotky(k + 1, id) }, 4000);
 }
-function zahodFotky() { for (let i = 1; i < 7; i++) for (const p of ['n', 'f']) { const u = U[`uF${i}${p}`], z = F0[i - 1][p]; if (u.value !== z) { u.value.dispose(); u.value = z } } }
+function zahodFotky() { for (let i = 1; i <= FOTKY.length; i++) for (const p of ['n', 'f']) { const u = U[`uF${i}${p}`], z = F0[i - 1][p]; if (u.value !== z) { u.value.dispose(); u.value = z } } }
 const povrchy = () => { const m = SV.mats, t = STAV.mt; return [[m.ground, 1], ...fasady().map(q => [q, 2]), [m.con, 2], [m.roof, 3], [t.om, 2], [t.ka, 4], [t.te, 4], [t.sk, 3], [t.pl, 3], [t.dl, 4], [t.si, 4], [t.dr, 4]].filter(q => q[0]) };
 // Sklo v textúre fasády sa pozná podľa tmavej modrastej farby; dostane lesk, každá tabuľa s trochu iným sklonom
 function okna(m) {
@@ -532,7 +543,7 @@ const poz = new T.Matrix4(), otc = new T.Quaternion(), oe = new T.Euler(), vp = 
 // Krásna a Rýchla majú jednofarebný plot (geo.fence). V Ultra ho blízko auta nahradí dvojča: tie isté miesta a farby (spoločné polia), diely navyše vedia, z čoho sú.
 const PLF = [[.121, .072, .041], [.046, .071, .03], [.271, .242, .163]], pT = {}; let plotG, plotM, plotT;
 function plotGeo(P, k) {   // aP: materiál (0 drevo, 1 kov, 2 betón), náhoda dielu, výška vrchu, výška spoja; aU: pozdĺž a naprieč dielu
-  const O = { position: [], normal: [], color: [], aP: [], aU: [] }, c = new T.Color(), v = new T.Vector3(), n = new T.Vector3(), X = ['x', 'y', 'z'], J = [.34, 1.16, .32, 1.12, 9, 9][k];
+  const O = { position: [], normal: [], color: [], aP: [], aU: [] }, c = new T.Color(), v = new T.Vector3(), n = new T.Vector3(), X = ['x', 'y', 'z'], J = [.34, 1.16, .32, 1.12, 9, 9, 9, 9][k];
   P.forEach(([g0, col, mx], j) => {
     const g = g0.toNonIndexed(), p = g.attributes.position, q = g.attributes.normal, b = g0.parameters, D = [b.width, b.height, b.depth], L = D.indexOf(Math.max(...D)), mt = k === 0 ? 0 : k === 1 ? col === '#3a3f45' ? 1 : 2 : k < 4 ? 1 : 2, vr = mx.elements[13] + b.height / 2; c.set(col);
     for (let i = 0; i < p.count; i++) {
@@ -750,7 +761,7 @@ function zapni(u) {
     k2 = kaskada(2048, K2, 10, 1100, 500); k3 = kaskada(2048, K3, 10, 3200, 1500); k3b = kaskada(2048, K3, 10, 3200, 1500); k3n = -1; hot3 = 0; sl = null; kde = null;
   } else {
     DETAIL.zrus(); for (const c of SV.chunks.values()) if (c.plo) for (const e of c.plo) neplot(e, c); mats.plot?.dispose(); delete mats.plot; for (const e of SV.kry) nezelen(e); for (const c of SV.chunks.values()) if (c.kry) for (const e of c.kry) nezelen(e, c); for (const g of geo.krovie) g.dispose(); U.uTm.value = null;
-    delete mats.prop.defines.DMAT; mats.prop.needsUpdate = true; for (const [m] of fotky()) { delete m.defines.FOTO; delete m.defines.FVR; m.needsUpdate = true } zahodFotky();
+    delete mats.prop.defines.DMAT; mats.prop.needsUpdate = true; for (const [m] of fotky()) { delete m.defines.FOTO; delete m.defines.FVR; delete m.defines.TEH; m.needsUpdate = true } zahodFotky();
     for (const [m] of povrchy()) { delete m.defines.DET; m.needsUpdate = true }
     for (const m of fasady()) { delete m.defines.ZRK; delete m.onBeforeCompile; m.needsUpdate = true } for (const m of sklo()) { delete m.defines.ZRK; m.needsUpdate = true } kA?.dispose(); kB?.dispose(); kub = null; U.uSon.value = U.uOb.value = null; U.uSonP.value.w = U.uObP.value.z = 0;
     for (const c of bun.values()) zmaz(c); bun.clear(); Q.length = 0; for (const c of kraj.values()) if (c.g) { scene.remove(c.g); c.g.geometry.dispose() } kraj.clear(); vym = rob = null; kde = null;

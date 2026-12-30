@@ -47,6 +47,8 @@ From [Poly Haven](https://polyhaven.com/), licence CC0. `nastroje/textury.py` ma
 - Plaster walls: [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall) by Amal Kumar
 - Walls of a few old houses: [Worn Plaster Wall](https://polyhaven.com/a/worn_plaster_wall) by Dimitrios Savva
 - Base of the walls and wooden gables: the concrete and planks listed under fences
+- Brick walls and plinths: [Red Brick](https://polyhaven.com/a/red_brick) by Rob Tuytel
+- Stone walls and plinths: [Stone Brick Wall 001](https://polyhaven.com/a/stone_brick_wall_001) by Dimitrios Savva (photography), Rico Cilliers (processing)
 - Grey roofs: [Grey Roof Tiles 02](https://polyhaven.com/a/grey_roof_tiles_02) by Rob Tuytel
 - Red roofs: [Clay Roof Tiles 03](https://polyhaven.com/a/clay_roof_tiles_03) by Amal Kumar
 - Pavements: [Concrete Pavement](https://polyhaven.com/a/concrete_pavement) by Charlotte Baglioni
