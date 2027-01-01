@@ -48,6 +48,9 @@ fieldset{border:0;margin:0;padding:0}legend{padding:0;margin-bottom:7px;font-siz
 details{font-size:14px}summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:700;font-size:15px;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"";margin-left:auto;width:8px;height:8px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg);transition:transform .2s}details[open]>summary::after{transform:rotate(225deg)}summary:focus-visible{outline:3px solid var(--y);border-radius:6px}
 details>div{display:grid;gap:14px;padding-top:6px}#menu small{font-size:12.5px;line-height:1.45;font-weight:600;color:#c9d7ea}#menu a{color:#fff}
 #keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13.5px;margin:0}#keys b{font-weight:800}
+#mp input{width:100%;min-height:44px;border:2px solid #ffffff59;border-radius:8px;background:#04101f99;color:#fff;font:inherit;padding:4px 12px 0;-webkit-user-select:text;user-select:text}#mp input:focus-visible{outline:3px solid var(--y)}#mpkod{text-transform:uppercase;letter-spacing:.12em}
+#mpstart,#mphra,#mpludia{display:grid;gap:8px}#mp button{background:#ffffff1c;padding:0 14px;font-size:15px}#mp button:hover{background:#ffffff36}#mp button:disabled{opacity:.5;cursor:default}.mpr{display:flex;gap:8px;align-items:center}.mpr>:first-child{flex:1}#mpvid{font-size:28px;letter-spacing:.12em;color:var(--y);-webkit-user-select:text;user-select:text}#mpludia div{display:flex;justify-content:space-between;align-items:center;gap:8px}#mpludia span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mpludia button{flex:none}#mpstav{color:var(--y)!important}#mpstav:empty{display:none}
+#mpmena{position:fixed;inset:0;overflow:hidden;pointer-events:none}#mpmena div{position:absolute;left:0;top:0;padding:4px 9px 1px;border-radius:7px;background:#08203fcc;font-size:14px;line-height:1.2;white-space:nowrap}#mpmena b{color:#5dff9b}#mpmena i{font-style:normal;margin-left:6px}#mpmena i:empty{display:none}
 #garaz{position:absolute;left:var(--m);right:var(--m);bottom:max(20px,env(safe-area-inset-bottom));display:grid;grid-template-columns:44px 1fr 44px minmax(170px,240px);gap:10px;align-items:center}
 #znacky{grid-column:1/-1;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#znacky button{flex:none;min-height:36px;padding:0 12px;font-size:14px}
 #karty{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:3px;scroll-behavior:smooth}#karty::-webkit-scrollbar,#znacky::-webkit-scrollbar{display:none}
@@ -111,6 +114,11 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.canc
 <div id="jazda">
 <fieldset><legend>Odkiaľ vyrazíš</legend><div id="places"></div></fieldset>
 <fieldset><legend>Denná doba</legend><div class="row" id="tods"></div></fieldset>
+<details id="mp"><summary>Hra s kamošmi</summary><div>
+<div id="mpstart"><label for="mpmeno">Tvoje meno</label><input id="mpmeno" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Kamoš">
+<button id="mpnova" type="button">Vytvoriť hru</button><label for="mpkod">Alebo zadaj kód od kamoša</label><div class="mpr"><input id="mpkod" maxlength="8" autocomplete="off" spellcheck="false" autocapitalize="characters"><button id="mpok" type="button">Pripojiť</button></div></div>
+<div id="mphra" hidden><div id="mpkodbox">Kód hry<div class="mpr"><b id="mpvid"></b><button id="mpkopia" type="button">Kopírovať</button></div></div><div id="mpludia"></div><button id="mpkonc" type="button">Odpojiť sa</button></div>
+<small id="mpstav" role="status"></small><small>Cez kód vás spojí verejný server PeerJS. Hráči v hre môžu zistiť tvoju IP adresu, preto kód dávaj len kamošom. Každý má vlastnú premávku.</small></div></details>
 <details><summary>Nastavenia</summary><div>
 <fieldset><legend>Prevodovka</legend><div class="row" id="prevs"></div></fieldset>
 <fieldset><legend>Pohľad</legend><div class="row" id="views"></div></fieldset>
@@ -126,6 +134,7 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.canc
 <button class="sip" id="prev" type="button" aria-label="Predchádzajúce auto"><svg viewBox="0 0 24 24"><path d="M16 3 6 12l10 9z"/></svg></button><div id="karty" role="group" aria-label="Auto"></div><button class="sip" id="next" type="button" aria-label="Ďalšie auto"><svg viewBox="0 0 24 24"><path d="m8 3 10 9-10 9z"/></svg></button>
 <button id="go" type="button">Jazdiť</button></div>
 </section>
+<div id="mpmena" aria-hidden="true"></div>
 <div id="hud">
 <div id="top"><span id="place"></span><div id="line"><i style="left:0"></i><i style="left:21%"></i><i style="left:34.9%"></i><i style="left:72.5%"></i><i style="left:100%"></i><span id="dot"></span></div></div>
 <div id="score">Predbehnuté <b id="count">0</b></div>
@@ -148,6 +157,7 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.canc
 <script src="miesta9.js"></script>
 <script src="miesta10.js"></script>
 <script src="miesta11.js"></script>
+<script src="horky.js"></script>
 <script src="koleno-solinky/budovy.js"></script>
 <script src="teplice2.js"></script><script src="domy.js"></script>
 <script src="pumpy.js"></script><script src="pumpy1.js"></script><script src="pumpy2.js"></script><script src="pumpy3.js"></script><script src="pumpy4.js"></script>
@@ -156,6 +166,7 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.canc
 <script src="auta.js"></script>
 <script src="vlak.js"></script>
 <script src="premavka.js"></script>
+<script src="mp.js"></script>
 <script src="postavy.js"></script>
 <script src="ludia.js"></script>
 <script src="zvuk.js"></script>

@@ -1,6 +1,6 @@
 // Premávka: autá jazdia po skutočných cestách, držia pruh a rýchlosť, predbiehajú a uhýbajú.
 const PREM = (() => {
-const cars = [], cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a);
+const cars = [], hostia = [] /* autá kamošov, plní ich mp.js */, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a);
 const rank = w => ZN.rk(w);
 const lim = w => Math.min(w.sp || (w.b === 0 ? 130 : w.b === 3 ? 45 : w.b === 5 ? 50 : 70), w.od || 999) / 3.6;
 // Vedie v najbližších D metroch stredom plná čiara?
@@ -126,7 +126,7 @@ function place(c, dt) {      // predná náprava ide po dráhe, zadná je ťahan
 const near = [];
 function gather(c, D) {      // poloha ostatných voči mojej dráhe: a = pred/za mnou po dráhe, l = bočne, s = súhlas smerov, hl/hw = polovičná dĺžka a šírka v smere dráhy
   near.length = 0;
-  for (const e of cars.concat(PE)) {
+  for (const e of cars.concat(hostia, PE)) {
     if (e === c || !e.on || c.ghost > 0 && e !== PE) continue; const dx = e.x - c.x, dz = e.z - c.z, d2 = dx * dx + dz * dz; if (d2 > D * D || Math.abs(e.y - c.y) > 3.5 + Math.sqrt(d2) * .12) continue;
     let a = dx * c.fx + dz * c.fz, l, s; if (a > 0) { a = Math.sqrt(d2); let r = 0; for (let k = 0; k < 3; k++) { const p = at(c, c.s + Math.min(a, 270)); r = (e.x - p.x) * p.fx + (e.z - p.z) * p.fz; a = Math.max(0, a + r); if (Math.abs(r) < .4) break } if (Math.abs(e.y - A.h) > 3.5) continue; /* na kopci sa výška porovnáva s cestou pri ňom, nie so mnou */ const p = draha(c, c.s + Math.min(a, 270)); r = (e.x - p.x) * p.fx + (e.z - p.z) * p.fz; l = -(e.x - p.x) * p.fz + (e.z - p.z) * p.fx; a = Math.max(0, a + cl(r, -3, 3)); if (Math.abs(r) > 3) l += (l < 0 ? -1 : 1) * Math.abs(r); l += c.bs; s = e.fx * p.fx + e.fz * p.fz } else if ((c.ob || c.obr) && a > -24) {      // auto je pri obchádzaní natočené, preto sa aj prekážka vedľa a vzadu meria voči dráhe
       for (let k = 0; k < 2; k++) { const p = draha(c, c.s + a); a += (e.x - p.x) * p.fx + (e.z - p.z) * p.fz } const p = draha(c, c.s + a); l = -(e.x - p.x) * p.fz + (e.z - p.z) * p.fx + c.bs; s = e.fx * p.fx + e.fz * p.fz
@@ -328,5 +328,5 @@ function update(dt, pe, cam, signal, on) {
 }
 // Trúbenie a blikanie: oproti idúci odbliknú, zastavený sa pohne
 function signalAt(kind) { for (const c of cars) { if (!c.on) continue; const dx = c.x - PE.x, dz = c.z - PE.z, a = dx * PE.fx + dz * PE.fz, d = Math.hypot(dx, dz); if (kind === 'flash' && a > 8 && d < 150 && c.fx * PE.fx + c.fz * PE.fz < -.5 && Math.random() < .55) setTimeout(() => c.flash = .5, 350 + Math.random() * 500); if (kind === 'horn' && a > 0 && d < 30 && c.v < 1) { if (c.hold) c.wait += 12; else c.ghost = 3 } } }
-return { povahy: POVAHA, ostry, cars, init, update, signalAt, listen, laneOff, edge, lim, plna, reset() { update.warm = 0; for (const c of cars) { c.on = false; c.g.visible = false } }, limit(n) { while (cars.length > n) { const c = cars.pop(); c.on = false; c.g.parent?.remove(c.g) } } };
+return { povahy: POVAHA, ostry, cars, hostia, init, update, signalAt, listen, laneOff, edge, lim, plna, reset() { update.warm = 0; for (const c of cars) { c.on = false; c.g.visible = false } }, limit(n) { while (cars.length > n) { const c = cars.pop(); c.on = false; c.g.parent?.remove(c.g) } } };
 })();
